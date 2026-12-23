@@ -154,6 +154,10 @@ export async function fetchCourseFileModules(courseId) {
       .map((item) => ({
         id: item.id,
         title: typeof item.title === "string" ? item.title : `Untitled File #${item.content_id ?? item.id}`,
+        display_name:
+          typeof item.content_details?.display_name === "string"
+            ? item.content_details.display_name
+            : "",
         url: typeof item.url === "string" ? item.url : "",
         html_url: typeof item.html_url === "string" ? item.html_url : "",
         content_id: item.content_id

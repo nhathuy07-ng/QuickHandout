@@ -30,7 +30,7 @@ export function createOrganizeListView(container, ctx) {
 
   const heading = document.createElement("h4");
   heading.className = "section-heading organize-header-title";
-  heading.textContent = "Existing filters";
+  heading.textContent = "Filters";
 
   const addBtn = document.createElement("button");
   addBtn.type = "button";

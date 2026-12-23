@@ -389,7 +389,8 @@ function renderModules(
       const filterLabel = matched ? matched.name : null;
 
       const dirFiles = matched ? existingFilesByHandle.get(matched.handleId) : null;
-      const existsOnDisk = Boolean(dirFiles && dirFiles.has(file.title));
+      const diskFilename = file.display_name || file.title;
+      const existsOnDisk = Boolean(dirFiles && dirFiles.has(diskFilename));
 
       const row = document.createElement("li");
       row.className = "file-row";
