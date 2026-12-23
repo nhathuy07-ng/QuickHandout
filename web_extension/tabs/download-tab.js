@@ -42,10 +42,17 @@ export function initDownloadTab(container, ctx) {
   statusLine.setAttribute("role", "status");
   statusLine.setAttribute("aria-live", "polite");
 
+  const searchInput = document.createElement("input");
+  searchInput.type = "search";
+  searchInput.className = "input list-search";
+  searchInput.placeholder = "Search files…";
+  searchInput.setAttribute("aria-label", "Search files");
+  searchInput.hidden = true;
+
   const listArea = document.createElement("div");
   listArea.className = "file-list";
 
-  container.append(toolbar, statusLine, listArea);
+  container.append(toolbar, statusLine, searchInput, listArea);
 
   let activeLoadId = 0;
   let currentCourseId = null;
@@ -144,15 +151,10 @@ export function initDownloadTab(container, ctx) {
       if (result.skipped) {
         setStatus(`Skipped: ${result.filename}`, "neutral");
       } else if (result.mode === "fs") {
-        const filterLabel =
-          matchedFilter?.name ||
-          ctx.getHandlesById().get(matchedFilter?.handleId)?.name ||
-          matchedFilter?.folderName ||
-          "folder";
         const fileEm = document.createElement("em");
         fileEm.textContent = result.filename;
         const folderEm = document.createElement("em");
-        folderEm.textContent = filterLabel;
+        folderEm.textContent = matchedFilter.name;
         setStatus(["Saved ", fileEm, " to ", folderEm], "success");
         await scanExistingFiles(currentCourseId);
         rerender();
@@ -171,6 +173,24 @@ export function initDownloadTab(container, ctx) {
     }
   }
 
+  function getFilteredModules() {
+    const q = searchInput.value.trim().toLowerCase();
+    if (!q) return currentModules;
+
+    const out = [];
+    for (const mod of currentModules) {
+      if (mod.name.toLowerCase().includes(q)) {
+        out.push(mod);
+        continue;
+      }
+      const files = mod.files.filter((file) => file.title.toLowerCase().includes(q));
+      if (files.length > 0) {
+        out.push({ ...mod, files });
+      }
+    }
+    return out;
+  }
+
   function rerender() {
     if (currentCourseId === null) {
       listArea.textContent = "";
@@ -180,7 +200,7 @@ export function initDownloadTab(container, ctx) {
     renderModules(
       listArea,
       currentCourseId,
-      currentModules,
+      getFilteredModules(),
       ctx.getFilters(),
       ctx.getHandlesById(),
       existingFilesByHandle,
@@ -188,11 +208,15 @@ export function initDownloadTab(container, ctx) {
     );
   }
 
+  searchInput.addEventListener("input", rerender);
+
   async function loadCourseFiles(courseId, { requestPermission = false } = {}) {
     const loadId = ++activeLoadId;
     currentCourseId = courseId;
     currentModules = [];
     existingFilesByHandle = new Map();
+    searchInput.value = "";
+    searchInput.hidden = false;
     listArea.textContent = "";
     setStatus("Loading files…");
 
@@ -235,8 +259,14 @@ export function initDownloadTab(container, ctx) {
         currentCourseId = null;
         currentModules = [];
         existingFilesByHandle = new Map();
+        searchInput.value = "";
+        searchInput.hidden = true;
         listArea.textContent = "";
       }
+    },
+    async selectCourse(courseId, { requestPermission = false } = {}) {
+      dropdown.setSelected(courseId);
+      await loadCourseFiles(courseId, { requestPermission });
     },
     async refreshFilterBadges() {
       await scanExistingFiles(currentCourseId);
@@ -324,7 +354,7 @@ function renderModules(
       const baseDirName = matched
         ? handlesById.get(matched.handleId)?.name || matched.folderName || "Folder"
         : null;
-      const filterLabel = matched ? matched.name || baseDirName : null;
+      const filterLabel = matched ? matched.name : null;
 
       const dirFiles = matched ? existingFilesByHandle.get(matched.handleId) : null;
       const existsOnDisk = Boolean(dirFiles && dirFiles.has(file.title));
