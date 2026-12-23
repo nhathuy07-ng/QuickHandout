@@ -4,6 +4,7 @@ const path = require("node:path");
 const { Readable } = require("node:stream");
 const { pipeline } = require("node:stream/promises");
 const { app, dialog, shell } = require("electron");
+const auth = require("./auth");
 const canvasApi = require("./canvas-api");
 
 function getFileExtension(name) {
@@ -81,7 +82,19 @@ async function listFiles(dirPath) {
 }
 
 async function streamDownload(meta, baseName, dirPath) {
-  const res = await fetch(meta.url, { method: "GET" });
+  const baseUrl = auth.getBaseUrl();
+  const isSameOrigin = Boolean(
+    baseUrl && new URL(meta.url, baseUrl).origin === baseUrl
+  );
+  const headers = isSameOrigin
+    ? auth.getAuthHeaders({ Accept: "*/*" })
+    : { Accept: "*/*" };
+
+  const res = await fetch(meta.url, {
+    method: "GET",
+    headers,
+    redirect: "follow"
+  });
   if (!res.ok) {
     throw new Error(`Failed to download file bytes (HTTP ${res.status}).`);
   }
@@ -92,6 +105,14 @@ async function streamDownload(meta, baseName, dirPath) {
     filename = ensureFileExtension(baseName, dispName);
   }
 
+  const contentType = (res.headers.get("content-type") || "").toLowerCase();
+  const metaType = (meta.content_type || "").toLowerCase();
+  if (contentType.includes("text/html") && !metaType.includes("text/html")) {
+    throw new Error(
+      "Canvas returned an HTML page instead of the file. Your session may have expired. Try signing in again."
+    );
+  }
+
   filename = sanitizeFilename(filename);
   const targetPath = resolveSafeTarget(dirPath, filename);
   const tmpPath = `${targetPath}.tmp`;
@@ -100,7 +121,7 @@ async function streamDownload(meta, baseName, dirPath) {
     await pipeline(Readable.fromWeb(res.body), fs.createWriteStream(tmpPath));
     await fsp.rename(tmpPath, targetPath);
   } catch (err) {
-    await fsp.rm(tmpPath, { force: true }).catch(() => {});
+    await fsp.rm(tmpPath, { force: true }).catch(() => { });
     throw err;
   }
 
