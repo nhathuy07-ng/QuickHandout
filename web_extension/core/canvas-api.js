@@ -171,3 +171,74 @@ export async function fetchCourseFileModules(courseId) {
   return result;
 }
 
+/**
+ * Fetches file download metadata from a module item's API `url`.
+ * Runs in the Canvas tab's MAIN world so authentication cookies are included.
+ *
+ * @param {string} fileApiUrl - e.g. item.url from modules response
+ * @returns {Promise<{ url: string, display_name: string, content_type: string, size: number }>}
+ */
+export async function fetchFileMetadata(fileApiUrl) {
+  const tab = await getCanvasTab();
+  const [{ result }] = await chrome.scripting.executeScript({
+    target: { tabId: tab.id },
+    world: "MAIN",
+    args: [fileApiUrl],
+    func: async (targetUrl) => {
+      try {
+        const resolved = new URL(targetUrl, window.location.origin);
+        if (resolved.origin !== window.location.origin) {
+          return {
+            ok: false,
+            error: "Refusing cross-origin Canvas file metadata URL."
+          };
+        }
+
+        const res = await fetch(resolved.toString(), {
+          method: "GET",
+          credentials: "same-origin",
+          headers: { Accept: "application/json" }
+        });
+
+        if (!res.ok) {
+          return {
+            ok: false,
+            error: `Canvas API returned HTTP ${res.status} for file metadata.`
+          };
+        }
+
+        const data = await res.json();
+        return {
+          ok: true,
+          data: {
+            url: typeof data.url === "string" ? data.url : "",
+            display_name: typeof data.display_name === "string" ? data.display_name : "",
+            content_type:
+              typeof data["content-type"] === "string"
+                ? data["content-type"]
+                : typeof data.content_type === "string"
+                  ? data.content_type
+                  : "",
+            size: typeof data.size === "number" ? data.size : 0
+          }
+        };
+      } catch (err) {
+        return {
+          ok: false,
+          error: err instanceof Error ? err.message : String(err)
+        };
+      }
+    }
+  });
+
+  if (!result || !result.ok) {
+    throw new Error(result?.error ?? "Failed to fetch file metadata.");
+  }
+
+  if (!result.data.url) {
+    throw new Error("Canvas file metadata did not include a download URL.");
+  }
+
+  return result.data;
+}
+

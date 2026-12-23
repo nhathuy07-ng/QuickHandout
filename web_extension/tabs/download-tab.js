@@ -1,10 +1,18 @@
 import { fetchCourseFileModules } from "../core/canvas-api.js";
+import { downloadCourseFile, showBrowserDownload } from "../core/downloader.js";
 import { createCourseDropdown } from "../ui/course-dropdown.js";
+
+/**
+ * Stub for Milestone 3.1: always returns null (unorganized download flow).
+ * Replaced by real filter matching in Milestone 3.2.
+ */
+function getMatchedFilter() {
+  return null;
+}
 
 /**
  * Initializes the Download tab: mounts the custom searchable course dropdown,
  * Refresh button, transient status line, and flat module/file list.
- * (Downloading and organization rules are implemented in Milestone 3.)
  *
  * @param {HTMLElement} container - #panel-download
  * @param {object} ctx - { getCourses: () => object[], refreshCourses: () => Promise<void> }
@@ -60,6 +68,25 @@ export function initDownloadTab(container, ctx) {
     refreshBtn.textContent = loading ? "Loading…" : "Refresh";
   }
 
+  async function handleDownload(file, downloadBtn, actions) {
+    downloadBtn.disabled = true;
+    const originalLabel = downloadBtn.textContent;
+    downloadBtn.textContent = "…";
+    setStatus(`Downloading ${file.title}…`);
+
+    try {
+      const matchedFilter = getMatchedFilter();
+      const result = await downloadCourseFile(file, matchedFilter);
+      setStatus(`Downloaded: ${result.filename}`);
+    } catch (err) {
+      const message = err instanceof Error ? err.message : String(err);
+      setStatus(message, true);
+    } finally {
+      downloadBtn.disabled = false;
+      downloadBtn.textContent = originalLabel;
+    }
+  }
+
   async function loadCourseFiles(courseId) {
     const loadId = ++activeLoadId;
     listArea.textContent = "";
@@ -69,7 +96,7 @@ export function initDownloadTab(container, ctx) {
       const modules = await fetchCourseFileModules(courseId);
       if (loadId !== activeLoadId) return;
 
-      renderModules(listArea, modules);
+      renderModules(listArea, modules, handleDownload);
 
       const totalFiles = modules.reduce((sum, mod) => sum + mod.files.length, 0);
       setStatus(
@@ -105,12 +132,13 @@ export function initDownloadTab(container, ctx) {
 }
 
 /**
- * Renders flat, non-accordion module sections with file names and Preview links.
+ * Renders flat, non-accordion module sections with file names, Preview, and Download buttons.
  *
  * @param {HTMLElement} container
  * @param {Array<{ id: number, name: string, files: Array<{ id: number, title: string, url: string, html_url: string, content_id: number }> }>} modules
+ * @param {(file: object, downloadBtn: HTMLButtonElement, actions: HTMLElement) => Promise<void>} onDownload
  */
-function renderModules(container, modules) {
+function renderModules(container, modules, onDownload) {
   container.textContent = "";
 
   for (const mod of modules) {
@@ -146,6 +174,17 @@ function renderModules(container, modules) {
           chrome.tabs.create({ url: file.html_url });
         });
         actions.append(previewBtn);
+      }
+
+      if (file.url) {
+        const downloadBtn = document.createElement("button");
+        downloadBtn.type = "button";
+        downloadBtn.className = "btn btn-sm";
+        downloadBtn.textContent = "Download";
+        downloadBtn.addEventListener("click", () => {
+          onDownload(file, downloadBtn, actions);
+        });
+        actions.append(downloadBtn);
       }
 
       row.append(name, actions);
