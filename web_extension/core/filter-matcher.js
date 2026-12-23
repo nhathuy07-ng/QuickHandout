@@ -17,11 +17,11 @@ export const FILTER_TYPE_LABELS = {
  */
 export function validateFilter(filterType, filterValue) {
   if (!(filterType in FILTER_TYPE_LABELS)) {
-    return { valid: false, regex: null, error: "Invalid filter type." };
+    return { valid: false, regex: null, error: "Invalid rule type." };
   }
 
   if (typeof filterValue !== "string" || filterValue.trim().length === 0) {
-    return { valid: false, regex: null, error: "Filter value cannot be empty." };
+    return { valid: false, regex: null, error: "Rule value cannot be empty." };
   }
 
   if (filterType === "regex") {

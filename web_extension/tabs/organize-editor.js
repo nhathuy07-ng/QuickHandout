@@ -34,12 +34,12 @@ export function createOrganizeEditorView(container, ctx) {
 
   const formTitle = document.createElement("h4");
   formTitle.className = "section-heading";
-  formTitle.textContent = "New filter";
+  formTitle.textContent = "New rule";
 
   const nameInput = document.createElement("input");
   nameInput.type = "text";
   nameInput.className = "input";
-  nameInput.placeholder = "Filter name";
+  nameInput.placeholder = "Rule name";
   nameInput.required = true;
 
   const courseSlot = document.createElement("div");
@@ -73,7 +73,7 @@ export function createOrganizeEditorView(container, ctx) {
   const pickFolderBtn = document.createElement("button");
   pickFolderBtn.type = "button";
   pickFolderBtn.className = "btn";
-  pickFolderBtn.textContent = "Choose folder";
+  pickFolderBtn.textContent = "Save to folder";
 
   const pickedFolderLabel = document.createElement("span");
   pickedFolderLabel.className = "muted-label";
@@ -222,8 +222,8 @@ export function createOrganizeEditorView(container, ctx) {
 
   function openForCreate() {
     resetState();
-    formTitle.textContent = "New filter";
-    submitBtn.textContent = "Add filter";
+    formTitle.textContent = "New rule";
+    submitBtn.textContent = "Add rule";
     nameInput.value = "";
     typeSelect.value = "startsWith";
     valueInput.value = "";
@@ -236,8 +236,8 @@ export function createOrganizeEditorView(container, ctx) {
   function openForEdit(filter) {
     resetState();
     editingFilter = filter;
-    formTitle.textContent = "Edit filter";
-    submitBtn.textContent = "Save filter";
+    formTitle.textContent = "Edit rule";
+    submitBtn.textContent = "Save rule";
     nameInput.value = filter.name;
     typeSelect.value = filter.filterType in FILTER_TYPE_LABELS ? filter.filterType : "startsWith";
     valueInput.value = filter.filterValue ?? "";
@@ -278,7 +278,7 @@ export function createOrganizeEditorView(container, ctx) {
     e.preventDefault();
     const filterName = nameInput.value.trim();
     if (!filterName) {
-      showFormError("Filter name is required.");
+      showFormError("Rule name is required.");
       return;
     }
 

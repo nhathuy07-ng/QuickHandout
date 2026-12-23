@@ -29,12 +29,12 @@ export function createOrganizeImportView(container, ctx) {
 
   const heading = document.createElement("h4");
   heading.className = "section-heading import-heading";
-  heading.textContent = "Import filters";
+  heading.textContent = "Import rules";
 
   const note = document.createElement("div");
   note.className = "import-note";
   note.textContent =
-    "Because of browser security restrictions, local folder paths cannot be exported or restored automatically. Choose a folder for each filter below, or leave it unset to configure later.";
+    "Because of browser security restrictions, local folder paths cannot be exported or restored automatically. Choose a folder for each rule below, or leave it unset to configure later.";
 
   const modeBox = document.createElement("fieldset");
   modeBox.className = "import-mode-box";
@@ -46,7 +46,7 @@ export function createOrganizeImportView(container, ctx) {
   keepRadio.name = "import-mode";
   keepRadio.value = "keep";
   keepRadio.checked = true;
-  keepLabel.append(keepRadio, " Keep existing filters");
+  keepLabel.append(keepRadio, " Keep existing rules");
 
   const eraseLabel = document.createElement("label");
   eraseLabel.className = "import-mode-option";
@@ -54,7 +54,7 @@ export function createOrganizeImportView(container, ctx) {
   eraseRadio.type = "radio";
   eraseRadio.name = "import-mode";
   eraseRadio.value = "erase";
-  eraseLabel.append(eraseRadio, " Erase existing filters");
+  eraseLabel.append(eraseRadio, " Erase existing rules");
 
   modeBox.append(keepLabel, eraseLabel);
 
@@ -87,8 +87,8 @@ export function createOrganizeImportView(container, ctx) {
     modeBox.hidden = mode !== "import";
     heading.textContent =
       mode === "import"
-        ? `Import filters (${pendingFilters.length})`
-        : `Import filters (${pendingFilters.length} missing folder)`;
+        ? `Import rules (${pendingFilters.length})`
+        : `Import rules (${pendingFilters.length} missing folder)`;
 
     for (const filter of pendingFilters) {
       const entry = staged.get(filter.id) ?? { action: "keep-null", dir: null };
@@ -120,7 +120,7 @@ export function createOrganizeImportView(container, ctx) {
       const chooseBtn = document.createElement("button");
       chooseBtn.type = "button";
       chooseBtn.className = "btn btn-sm";
-      chooseBtn.textContent = "Choose folder";
+      chooseBtn.textContent = "Save to folder";
       chooseBtn.addEventListener("click", async () => {
         try {
           const dir = await pickDirectory();
@@ -166,7 +166,7 @@ export function createOrganizeImportView(container, ctx) {
       el.textContent = `Pending: ${entry.dir.name}`;
       el.classList.remove("is-incomplete");
     } else if (entry.action === "remove") {
-      el.textContent = mode === "import" ? "Pending: Skip filter" : "Pending: Remove filter";
+      el.textContent = mode === "import" ? "Pending: Skip rule" : "Pending: Remove rule";
       el.classList.add("is-incomplete");
     } else {
       el.textContent = "Pending: Keep without folder";

@@ -30,12 +30,12 @@ export function createOrganizeListView(container, ctx) {
 
   const heading = document.createElement("h4");
   heading.className = "section-heading organize-header-title";
-  heading.textContent = "Filters";
+  heading.textContent = "Save rules";
 
   const addBtn = document.createElement("button");
   addBtn.type = "button";
   addBtn.className = "btn btn-sm btn-primary";
-  addBtn.textContent = "Add filter";
+  addBtn.textContent = "Add rule";
   addBtn.addEventListener("click", () => ctx.onAddFilter());
 
   headerRow.append(heading, addBtn);
@@ -43,8 +43,8 @@ export function createOrganizeListView(container, ctx) {
   const searchInput = document.createElement("input");
   searchInput.type = "search";
   searchInput.className = "input list-search";
-  searchInput.placeholder = "Search filters by name, course, type, or value…";
-  searchInput.setAttribute("aria-label", "Search filters by name, course, type, or value");
+  searchInput.placeholder = "Search rules by name, course, type, or value…";
+  searchInput.setAttribute("aria-label", "Search rules by name, course, type, or value");
 
   const existingList = document.createElement("ul");
   existingList.className = "filters-list";
@@ -96,17 +96,17 @@ export function createOrganizeListView(container, ctx) {
     if (filters.length === 0) {
       const empty = document.createElement("li");
       empty.className = "preview-empty";
-      empty.textContent = allFilters.length === 0 ? "No filters saved." : "No matching filters.";
+      empty.textContent = allFilters.length === 0 ? "No save rules yet." : "No matching rules.";
       existingList.append(empty);
       counterLine.textContent = q
-        ? `0 of ${allFilters.length} filter${allFilters.length === 1 ? "" : "s"}`
-        : "0 filters";
+        ? `0 of ${allFilters.length} rule${allFilters.length === 1 ? "" : "s"}`
+        : "0 rules";
       return;
     }
 
     counterLine.textContent = q
-      ? `${filters.length} of ${allFilters.length} filter${allFilters.length === 1 ? "" : "s"}`
-      : `${allFilters.length} filter${allFilters.length === 1 ? "" : "s"}`;
+      ? `${filters.length} of ${allFilters.length} rule${allFilters.length === 1 ? "" : "s"}`
+      : `${allFilters.length} rule${allFilters.length === 1 ? "" : "s"}`;
 
     for (const filter of filters) {
       const li = document.createElement("li");
@@ -173,7 +173,7 @@ export function createOrganizeListView(container, ctx) {
     try {
       await chrome.downloads.download({
         url,
-        filename: "canvas-filters.json",
+        filename: "canvas-save-rules.json",
         saveAs: true
       });
     } finally {
