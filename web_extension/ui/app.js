@@ -2,6 +2,7 @@ import { fetchActiveCourses } from "../core/canvas-api.js";
 import { getAll } from "../core/db.js";
 import { isFilterComplete } from "../core/filter-matcher.js";
 import { probeDirExists } from "../core/fs.js";
+import { initBookmarksTab } from "../tabs/bookmarks-tab.js";
 import { initDownloadTab } from "../tabs/download-tab.js";
 import { initOrganizeTab } from "../tabs/organize-tab.js";
 
@@ -43,6 +44,10 @@ const organizeTab = initOrganizeTab(panels.organize, {
   onFiltersChanged: loadFiltersAndHandles
 });
 
+const bookmarksTab = initBookmarksTab(panels.bookmarks, {
+  getCourses: () => courses
+});
+
 async function loadFiltersAndHandles({ probeMissing = false } = {}) {
   const [loadedFilters, loadedHandles] = await Promise.all([
     getAll("filters"),
@@ -82,6 +87,7 @@ async function refreshCourses() {
     courses = await fetchActiveCourses();
     downloadTab.refreshCoursesUI(courses);
     organizeTab.refresh();
+    bookmarksTab.refresh();
     downloadTab.setStatus(
       courses.length === 0
         ? "No active courses found."
@@ -96,5 +102,16 @@ async function refreshCourses() {
   }
 }
 
+function getInitialCourseId() {
+  const raw = new URLSearchParams(window.location.search).get("courseId");
+  if (!raw || !/^\d+$/.test(raw)) return null;
+  return Number(raw);
+}
+
 await loadFiltersAndHandles({ probeMissing: true });
 await refreshCourses();
+
+const initialCourseId = getInitialCourseId();
+if (initialCourseId !== null && courses.some((c) => c.id === initialCourseId)) {
+  await downloadTab.selectCourse(initialCourseId, { requestPermission: false });
+}
