@@ -1,0 +1,23 @@
+{
+  "manifest_version": 3,
+  "name": "Canvas Course File Downloader & Organizer",
+  "version": "0.1.0",
+  "description": "List, download, organize Canvas course files by regex rules, and save course bookmarks using Canvas APIs.",
+  "permissions": [
+    "tabs",
+    "scripting",
+    "downloads",
+    "clipboardRead"
+  ],
+  "host_permissions": [
+    "https://*.instructure.com/*"
+  ],
+  "action": {
+    "default_title": "Open Canvas File Organizer"
+  },
+  "background": {
+    "service_worker": "background/service-worker.js",
+    "type": "module"
+  }
+}
+
