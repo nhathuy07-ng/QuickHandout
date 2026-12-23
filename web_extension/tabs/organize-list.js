@@ -1,6 +1,5 @@
-import { deleteRecord, putRecord } from "../core/db.js";
+import { deleteRecord } from "../core/db.js";
 import { FILTER_TYPE_LABELS, isFilterComplete, validateFilter } from "../core/filter-matcher.js";
-import { pickDirectory } from "../core/fs.js";
 
 function formatCourseName(courseId, courses) {
   const course = courses.find((c) => c.id === courseId);
@@ -8,8 +7,9 @@ function formatCourseName(courseId, courses) {
 }
 
 /**
- * Mounts the Existing Filters list screen (including missing-destination review,
- * Add filter button, Edit/Delete actions, and config Export/Import).
+ * Mounts the Existing Filters list screen (Add filter button, Edit/Delete actions,
+ * and config Export/Import). Importing parses the JSON in memory and hands it off
+ * to the dedicated Import filters screen without writing to IndexedDB.
  *
  * @param {HTMLElement} container
  * @param {object} ctx
@@ -19,14 +19,11 @@ function formatCourseName(courseId, courses) {
  * @param {() => Promise<void>} ctx.onFiltersChanged
  * @param {() => void} ctx.onAddFilter
  * @param {(filter: object) => void} ctx.onEditFilter
- * @returns {{ refresh: () => void, showMissingDirReview: (missingFilters: object[]) => void }}
+ * @param {(importedFilters: object[]) => void} ctx.onImportFilters
+ * @returns {{ refresh: () => void }}
  */
 export function createOrganizeListView(container, ctx) {
   container.textContent = "";
-
-  const reviewArea = document.createElement("div");
-  reviewArea.className = "review-area";
-  reviewArea.hidden = true;
 
   const headerRow = document.createElement("div");
   headerRow.className = "organize-header";
@@ -42,6 +39,12 @@ export function createOrganizeListView(container, ctx) {
   addBtn.addEventListener("click", () => ctx.onAddFilter());
 
   headerRow.append(heading, addBtn);
+
+  const searchInput = document.createElement("input");
+  searchInput.type = "search";
+  searchInput.className = "input list-search";
+  searchInput.placeholder = "Search filters…";
+  searchInput.setAttribute("aria-label", "Search filters");
 
   const existingList = document.createElement("ul");
   existingList.className = "filters-list";
@@ -65,18 +68,32 @@ export function createOrganizeListView(container, ctx) {
   importInput.hidden = true;
 
   footer.append(exportBtn, importBtn, importInput);
-  container.append(reviewArea, headerRow, existingList, footer);
+  container.append(headerRow, searchInput, existingList, footer);
 
   function renderFilters() {
     existingList.textContent = "";
-    const filters = ctx.getFilters();
+    const allFilters = ctx.getFilters();
     const courses = ctx.getCourses();
     const handlesById = ctx.getHandlesById();
+    const q = searchInput.value.trim().toLowerCase();
+
+    const filters = q
+      ? allFilters.filter((filter) => {
+          const courseName = formatCourseName(filter.courseId, courses).toLowerCase();
+          const typeLabel = (FILTER_TYPE_LABELS[filter.filterType] ?? filter.filterType).toLowerCase();
+          return (
+            filter.name.toLowerCase().includes(q) ||
+            courseName.includes(q) ||
+            typeLabel.includes(q) ||
+            filter.filterValue.toLowerCase().includes(q)
+          );
+        })
+      : allFilters;
 
     if (filters.length === 0) {
       const empty = document.createElement("li");
       empty.className = "preview-empty";
-      empty.textContent = "No filters saved.";
+      empty.textContent = allFilters.length === 0 ? "No filters saved." : "No matching filters.";
       existingList.append(empty);
       return;
     }
@@ -90,9 +107,7 @@ export function createOrganizeListView(container, ctx) {
 
       const courseLabel = document.createElement("div");
       courseLabel.className = "filter-item-course";
-      courseLabel.textContent = filter.name
-        ? `${filter.name} — ${formatCourseName(filter.courseId, courses)}`
-        : formatCourseName(filter.courseId, courses);
+      courseLabel.textContent = `${filter.name} — ${formatCourseName(filter.courseId, courses)}`;
 
       const ruleLabel = document.createElement("div");
       ruleLabel.className = "filter-item-rule";
@@ -132,66 +147,16 @@ export function createOrganizeListView(container, ctx) {
     }
   }
 
-  function showMissingDirReview(missingFilters) {
-    if (!missingFilters || missingFilters.length === 0) {
-      reviewArea.hidden = true;
-      reviewArea.textContent = "";
-      return;
-    }
-
-    reviewArea.hidden = false;
-    renderMissingDirReview(reviewArea, missingFilters, ctx.getCourses(), {
-      async onProceed(stagedChanges) {
-        for (const [filterId, change] of stagedChanges.entries()) {
-          const filter = missingFilters.find((f) => f.id === filterId);
-          if (!filter) continue;
-
-          if (change.action === "remove") {
-            await deleteRecord("filters", filter.id);
-          } else if (change.action === "pick" && change.dir) {
-            await putRecord("dirHandles", change.dir);
-            await putRecord("filters", {
-              ...filter,
-              handleId: change.dir.id,
-              folderName: change.dir.name
-            });
-          } else if (change.action === "keep-null") {
-            if (filter.handleId) {
-              await putRecord("dirHandles", {
-                id: filter.handleId,
-                name: filter.folderName ?? "",
-                handle: null
-              });
-            }
-            await putRecord("filters", {
-              ...filter,
-              handleId: null,
-              folderName: null
-            });
-          }
-        }
-
-        reviewArea.hidden = true;
-        reviewArea.textContent = "";
-        await ctx.onFiltersChanged();
-      },
-      onSkip() {
-        reviewArea.hidden = true;
-        reviewArea.textContent = "";
-      }
-    });
-  }
-
   async function exportFilters() {
     const exported = ctx.getFilters().map((f) => ({
       id: f.id,
-      name: typeof f.name === "string" ? f.name : "",
+      name: f.name,
       courseId: f.courseId,
       filterType: f.filterType,
       filterValue: f.filterValue
     }));
 
-    const blob = new Blob([JSON.stringify({ version: 1, filters: exported }, null, 2)], {
+    const blob = new Blob([JSON.stringify({ version: 2, filters: exported }, null, 2)], {
       type: "application/json"
     });
     const url = URL.createObjectURL(blob);
@@ -212,31 +177,30 @@ export function createOrganizeListView(container, ctx) {
     const list = Array.isArray(parsed?.filters) ? parsed.filters : Array.isArray(parsed) ? parsed : null;
     if (!list) return;
 
-    const imported = [];
+    const pending = [];
     for (const item of list) {
       if (typeof item?.courseId !== "number") continue;
+      if (typeof item?.name !== "string" || item.name.trim().length === 0) continue;
       const validation = validateFilter(item.filterType, item.filterValue);
       if (!validation.valid) continue;
 
-      const record = {
-        id: typeof item.id === "string" && item.id ? item.id : crypto.randomUUID(),
-        name: typeof item.name === "string" ? item.name.trim() : "",
+      pending.push({
+        id: crypto.randomUUID(),
+        name: item.name.trim(),
         courseId: item.courseId,
         filterType: item.filterType,
         filterValue: item.filterValue,
         handleId: null,
         folderName: null
-      };
-      await putRecord("filters", record);
-      imported.push(record);
+      });
     }
 
-    await ctx.onFiltersChanged();
-    if (imported.length > 0) {
-      showMissingDirReview(imported);
+    if (pending.length > 0) {
+      ctx.onImportFilters(pending);
     }
   }
 
+  searchInput.addEventListener("input", renderFilters);
   exportBtn.addEventListener("click", exportFilters);
   importBtn.addEventListener("click", () => importInput.click());
   importInput.addEventListener("change", async () => {
@@ -250,111 +214,6 @@ export function createOrganizeListView(container, ctx) {
   renderFilters();
 
   return {
-    refresh: renderFilters,
-    showMissingDirReview
+    refresh: renderFilters
   };
 }
-
-function renderMissingDirReview(container, missingFilters, courses, callbacks) {
-  container.textContent = "";
-
-  const staged = new Map();
-  for (const filter of missingFilters) {
-    staged.set(filter.id, { action: "keep-null", dir: null });
-  }
-
-  const heading = document.createElement("h4");
-  heading.className = "section-heading";
-  heading.textContent = `Missing folder destinations (${missingFilters.length})`;
-
-  const list = document.createElement("ul");
-  list.className = "review-list";
-
-  for (const filter of missingFilters) {
-    const li = document.createElement("li");
-    li.className = "review-item";
-
-    const meta = document.createElement("div");
-    meta.className = "filter-item-info";
-
-    const courseEl = document.createElement("div");
-    courseEl.className = "filter-item-course";
-    courseEl.textContent = filter.name
-      ? `${filter.name} — ${formatCourseName(filter.courseId, courses)}`
-      : formatCourseName(filter.courseId, courses);
-
-    const ruleEl = document.createElement("div");
-    ruleEl.className = "filter-item-rule";
-    const typeText = FILTER_TYPE_LABELS[filter.filterType] ?? filter.filterType;
-    ruleEl.textContent = `${typeText}: "${filter.filterValue}"`;
-
-    const stateEl = document.createElement("div");
-    stateEl.className = "filter-item-folder is-incomplete";
-    stateEl.textContent = "Pending: Keep without folder";
-
-    meta.append(courseEl, ruleEl, stateEl);
-
-    const controls = document.createElement("div");
-    controls.className = "review-controls";
-
-    const chooseBtn = document.createElement("button");
-    chooseBtn.type = "button";
-    chooseBtn.className = "btn btn-sm";
-    chooseBtn.textContent = "Choose folder";
-    chooseBtn.addEventListener("click", async () => {
-      try {
-        const dir = await pickDirectory();
-        staged.set(filter.id, { action: "pick", dir });
-        stateEl.textContent = `Pending: ${dir.name}`;
-        stateEl.classList.remove("is-incomplete");
-      } catch (err) {
-        if (err?.name !== "AbortError") {
-          stateEl.textContent = err instanceof Error ? err.message : String(err);
-        }
-      }
-    });
-
-    const keepBtn = document.createElement("button");
-    keepBtn.type = "button";
-    keepBtn.className = "btn btn-sm";
-    keepBtn.textContent = "Take no action";
-    keepBtn.addEventListener("click", () => {
-      staged.set(filter.id, { action: "keep-null", dir: null });
-      stateEl.textContent = "Pending: Keep without folder";
-      stateEl.classList.add("is-incomplete");
-    });
-
-    const removeBtn = document.createElement("button");
-    removeBtn.type = "button";
-    removeBtn.className = "btn btn-sm";
-    removeBtn.textContent = "Remove";
-    removeBtn.addEventListener("click", () => {
-      staged.set(filter.id, { action: "remove", dir: null });
-      stateEl.textContent = "Pending: Remove filter";
-      stateEl.classList.add("is-incomplete");
-    });
-
-    controls.append(chooseBtn, keepBtn, removeBtn);
-    li.append(meta, controls);
-    list.append(li);
-  }
-
-  const footer = document.createElement("div");
-  footer.className = "review-footer";
-
-  const proceedBtn = document.createElement("button");
-  proceedBtn.type = "button";
-  proceedBtn.className = "btn btn-sm btn-primary";
-  proceedBtn.textContent = "Proceed";
-  proceedBtn.addEventListener("click", () => callbacks.onProceed(staged));
-
-  const skipBtn = document.createElement("button");
-  skipBtn.type = "button";
-  skipBtn.className = "btn btn-sm";
-  skipBtn.textContent = "Skip";
-  skipBtn.addEventListener("click", () => callbacks.onSkip());
-
-  footer.append(proceedBtn, skipBtn);
-  container.append(heading, list, footer);
-}
-
