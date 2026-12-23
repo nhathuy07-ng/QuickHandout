@@ -1,10 +1,11 @@
-import { fetchActiveCourses } from "../core/canvas-api.js";
+import { fetchActiveCourses, hasCanvasTab } from "../core/canvas-api.js";
 import { getAll } from "../core/db.js";
 import { isFilterComplete } from "../core/filter-matcher.js";
 import { probeDirExists } from "../core/fs.js";
 import { initBookmarksTab } from "../tabs/bookmarks-tab.js";
 import { initDownloadTab } from "../tabs/download-tab.js";
 import { initOrganizeTab } from "../tabs/organize-tab.js";
+import { initShortcuts } from "./shortcuts.js";
 
 const tabButtons = document.querySelectorAll('.tab-bar button[role="tab"]');
 const panels = {
@@ -16,13 +17,18 @@ const panels = {
 let courses = [];
 let filters = [];
 let handlesById = new Map();
+let activeTab = "download";
 
 function switchTab(tabName) {
+  activeTab = tabName;
   for (const btn of tabButtons) {
     btn.setAttribute("aria-selected", String(btn.dataset.tab === tabName));
   }
   for (const [name, panel] of Object.entries(panels)) {
     panel.hidden = name !== tabName;
+  }
+  if (tabName === "bookmarks") {
+    bookmarksTab.onActivate();
   }
 }
 
@@ -46,6 +52,24 @@ const organizeTab = initOrganizeTab(panels.organize, {
 
 const bookmarksTab = initBookmarksTab(panels.bookmarks, {
   getCourses: () => courses
+});
+
+initShortcuts({
+  getActiveTab: () => activeTab,
+  handlers: {
+    download: {
+      onFind: () => downloadTab.focusFind(""),
+      onType: (key) => downloadTab.focusFind(key)
+    },
+    organize: {
+      onFind: () => organizeTab.focusFind(""),
+      onType: (key) => organizeTab.focusFind(key)
+    },
+    bookmarks: {
+      onFind: () => bookmarksTab.focusFind(""),
+      onType: (key) => bookmarksTab.focusFind(key)
+    }
+  }
 });
 
 async function loadFiltersAndHandles({ probeMissing = false } = {}) {
@@ -80,12 +104,18 @@ async function loadFiltersAndHandles({ probeMissing = false } = {}) {
 }
 
 async function refreshCourses() {
+  if (!(await hasCanvasTab())) {
+    downloadTab.clearStatus();
+    downloadTab.showNoCanvasTab();
+    return;
+  }
+
   downloadTab.setLoading(true);
   downloadTab.setStatus("Loading courses…", "neutral", { autoClearMs: 0, dismissible: false });
 
   try {
     courses = await fetchActiveCourses();
-    downloadTab.refreshCoursesUI(courses);
+    downloadTab.refreshCoursesUI(courses, filters);
     organizeTab.refresh();
     bookmarksTab.refresh();
     downloadTab.clearStatus();
