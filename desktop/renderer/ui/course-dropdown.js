@@ -11,7 +11,7 @@ export function createCourseDropdown(container, options) {
   const placeholder = options?.placeholder ?? "Select a course or save rule";
   const searchPlaceholder = options?.searchPlaceholder ?? "Search courses or save rules…";
   const emptyMessage = options?.emptyMessage ?? "No items loaded";
-  const onSelect = options?.onSelect ?? (() => {});
+  const onSelect = options?.onSelect ?? (() => { });
 
   let courses = [];
   let rules = [];
@@ -97,10 +97,7 @@ export function createCourseDropdown(container, options) {
       li.append(codeSpan);
     }
 
-    li.addEventListener("mouseenter", () => {
-      activeIndex = idx;
-      updateActiveClass();
-    });
+
     li.addEventListener("click", () => commitSelection(entry.selection));
     return li;
   }
@@ -155,10 +152,13 @@ export function createCourseDropdown(container, options) {
     }
   }
 
-  function updateActiveClass() {
+  function updateActiveClass(autoScroll) {
     list.querySelectorAll(".dropdown-option").forEach((el, idx) => {
       el.classList.toggle("is-active", idx === activeIndex);
-      if (idx === activeIndex) el.scrollIntoView({ block: "nearest" });
+      if (autoScroll) {
+        if (idx === activeIndex) el.scrollIntoView({ block: "nearest" });
+
+      }
     });
   }
 
@@ -167,29 +167,29 @@ export function createCourseDropdown(container, options) {
 
     const matchingCourses = q
       ? courses.filter(
-          (c) =>
-            c.name.toLowerCase().includes(q) ||
-            (c.course_code ?? "").toLowerCase().includes(q) ||
-            String(c.id).includes(q)
-        )
+        (c) =>
+          c.name.toLowerCase().includes(q) ||
+          (c.course_code ?? "").toLowerCase().includes(q) ||
+          String(c.id).includes(q)
+      )
       : [...courses];
 
     const matchingRules = q
       ? rules.filter((r) => {
-          const typeLabel = (FILTER_TYPE_LABELS[r.filterType] ?? r.filterType).toLowerCase();
-          return (
-            r.name.toLowerCase().includes(q) ||
-            getCourseName(r.courseId).toLowerCase().includes(q) ||
-            typeLabel.includes(q) ||
-            (r.filterValue ?? "").toLowerCase().includes(q)
-          );
-        })
+        const typeLabel = (FILTER_TYPE_LABELS[r.filterType] ?? r.filterType).toLowerCase();
+        return (
+          r.name.toLowerCase().includes(q) ||
+          getCourseName(r.courseId).toLowerCase().includes(q) ||
+          typeLabel.includes(q) ||
+          (r.filterValue ?? "").toLowerCase().includes(q)
+        );
+      })
       : [...rules];
 
     renderList(matchingCourses, matchingRules);
     const selectedIdx = flatEntries.findIndex((e) => isSameSelection(e.selection, selection));
     activeIndex = selectedIdx >= 0 ? selectedIdx : flatEntries.length > 0 ? 0 : -1;
-    updateActiveClass();
+    updateActiveClass(true);
   }
 
   function open({ initialQuery = "" } = {}) {
@@ -234,11 +234,11 @@ export function createCourseDropdown(container, options) {
     } else if (e.key === "ArrowDown" && flatEntries.length > 0) {
       e.preventDefault();
       activeIndex = (activeIndex + 1) % flatEntries.length;
-      updateActiveClass();
+      updateActiveClass(true);
     } else if (e.key === "ArrowUp" && flatEntries.length > 0) {
       e.preventDefault();
       activeIndex = (activeIndex - 1 + flatEntries.length) % flatEntries.length;
-      updateActiveClass();
+      updateActiveClass(true);
     } else if (e.key === "Enter" && activeIndex >= 0 && activeIndex < flatEntries.length) {
       e.preventDefault();
       commitSelection(flatEntries[activeIndex].selection);
