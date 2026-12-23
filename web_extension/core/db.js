@@ -1,10 +1,11 @@
 const DB_NAME = "canvas_file_organizer";
-const DB_VERSION = 2;
+const DB_VERSION = 3;
 
 const STORES = [
   { name: "filters", keyPath: "id" },
   { name: "dirHandles", keyPath: "id" },
-  { name: "bookmarks", keyPath: "id" }
+  { name: "bookmarks", keyPath: "id" },
+  { name: "courseNames", keyPath: "id" }
 ];
 
 let dbPromise = null;

@@ -121,8 +121,12 @@ export function createOrganizeEditorView(container, ctx) {
 
   const courseDropdown = createCourseDropdown(courseSlot, {
     placeholder: "Select a course",
-    onSelect(courseId) {
-      loadPreviewFiles(courseId);
+    searchPlaceholder: "Search courses by name, code, or ID…",
+    emptyMessage: "No courses loaded",
+    onSelect(selection) {
+      if (selection?.kind === "course") {
+        loadPreviewFiles(selection.id);
+      }
     }
   });
 
@@ -228,7 +232,7 @@ export function createOrganizeEditorView(container, ctx) {
     typeSelect.value = "startsWith";
     valueInput.value = "";
     pickedFolderLabel.textContent = "No folder selected";
-    courseDropdown.setCourses(ctx.getCourses());
+    courseDropdown.setItems(ctx.getCourses());
     courseDropdown.setSelected(null);
     renderPreview();
   }
@@ -249,8 +253,8 @@ export function createOrganizeEditorView(container, ctx) {
       ? existingFolderName || "Selected folder"
       : "No folder selected";
 
-    courseDropdown.setCourses(ctx.getCourses());
-    courseDropdown.setSelected(filter.courseId);
+    courseDropdown.setItems(ctx.getCourses());
+    courseDropdown.setSelected({ kind: "course", id: filter.courseId });
     loadPreviewFiles(filter.courseId);
   }
 
@@ -282,7 +286,7 @@ export function createOrganizeEditorView(container, ctx) {
       return;
     }
 
-    const courseId = courseDropdown.getSelected();
+    const courseId = courseDropdown.getSelected()?.id ?? null;
     if (courseId === null) {
       showFormError("Select a course first.");
       return;
@@ -334,7 +338,7 @@ export function createOrganizeEditorView(container, ctx) {
 
   return {
     refreshCourses() {
-      courseDropdown.setCourses(ctx.getCourses());
+      courseDropdown.setItems(ctx.getCourses());
     },
     openForCreate,
     openForEdit

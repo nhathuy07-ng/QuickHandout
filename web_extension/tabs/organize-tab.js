@@ -88,6 +88,10 @@ export function initOrganizeTab(container, ctx) {
       if (!missingFilters || missingFilters.length === 0) return;
       importView.openForMissingReview(missingFilters);
       showOnly(importScreen);
+    },
+    focusFind(initialKey = "") {
+      if (listScreen.hidden) return false;
+      return listView.focusSearch(initialKey);
     }
   };
 }

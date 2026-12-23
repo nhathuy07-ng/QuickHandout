@@ -224,6 +224,14 @@ export function createOrganizeListView(container, ctx) {
   renderFilters();
 
   return {
-    refresh: renderFilters
+    refresh: renderFilters,
+    focusSearch(initialKey = "") {
+      searchInput.focus();
+      if (initialKey) {
+        searchInput.value += initialKey;
+        renderFilters();
+      }
+      return true;
+    }
   };
 }
