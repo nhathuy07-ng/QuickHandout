@@ -1,4 +1,4 @@
-import { getCanvasTab } from "../core/canvas-api.js";
+import { fetchActiveCourses, getCanvasTab, hasCanvasTab } from "../core/canvas-api.js";
 import { deleteRecord, getAll, putRecord } from "../core/db.js";
 import { createStatusBar } from "../ui/status-bar.js";
 
@@ -26,11 +26,13 @@ export function parseCourseIdFromUrl(url) {
   return { courseId: null, isCourseSpecific: false };
 }
 
-function formatGroupLabel(groupKey, courses) {
+function formatGroupLabel(groupKey, courses, cachedCourseNames) {
   if (groupKey === "general") return "General";
   const courseId = Number(groupKey);
   const course = courses.find((c) => c.id === courseId);
-  return course ? course.name : `Unknown course #${courseId}`;
+  if (course) return course.name;
+  const cached = cachedCourseNames.get(courseId);
+  return cached ?? `Unknown course #${courseId}`;
 }
 
 /**
@@ -97,13 +99,40 @@ export function initBookmarksTab(container, ctx) {
   container.append(searchInput, listArea, counterLine, footer);
 
   let bookmarks = [];
+  let cachedCourseNames = new Map();
 
   function setStatus(message, tone = "neutral", options) {
     statusBar.set(message, tone, options);
   }
 
+  async function loadCachedCourseNames() {
+    const rows = await getAll("courseNames");
+    cachedCourseNames = new Map(rows.map((r) => [r.id, r.name]));
+  }
+
+  async function syncCourseNames() {
+    if (await hasCanvasTab()) {
+      try {
+        const fresh = await fetchActiveCourses();
+        for (const course of fresh) {
+          await putRecord("courseNames", { id: course.id, name: course.name });
+          cachedCourseNames.set(course.id, course.name);
+        }
+      } catch {
+        // Fall back to cached names on API error.
+      }
+    } else {
+      await loadCachedCourseNames();
+    }
+    renderBookmarks();
+  }
+
   async function loadBookmarks() {
-    bookmarks = await getAll("bookmarks");
+    const [loadedBookmarks] = await Promise.all([
+      getAll("bookmarks"),
+      loadCachedCourseNames()
+    ]);
+    bookmarks = loadedBookmarks;
     bookmarks.sort((a, b) => (b.createdAt ?? 0) - (a.createdAt ?? 0));
     renderBookmarks();
   }
@@ -128,7 +157,7 @@ export function initBookmarksTab(container, ctx) {
           bm.isCourseSpecific && typeof bm.courseId === "number"
             ? String(bm.courseId)
             : "general";
-        const groupLabel = formatGroupLabel(groupKey, courses).toLowerCase();
+        const groupLabel = formatGroupLabel(groupKey, courses, cachedCourseNames).toLowerCase();
         return (
           (bm.title ?? "").toLowerCase().includes(q) ||
           (bm.url ?? "").toLowerCase().includes(q) ||
@@ -165,7 +194,9 @@ export function initBookmarksTab(container, ctx) {
     const sortedKeys = [...groups.keys()].sort((a, b) => {
       if (a === "general") return 1;
       if (b === "general") return -1;
-      return formatGroupLabel(a, courses).localeCompare(formatGroupLabel(b, courses));
+      return formatGroupLabel(a, courses, cachedCourseNames).localeCompare(
+        formatGroupLabel(b, courses, cachedCourseNames)
+      );
     });
 
     for (const key of sortedKeys) {
@@ -174,7 +205,7 @@ export function initBookmarksTab(container, ctx) {
 
       const heading = document.createElement("h4");
       heading.className = "module-heading";
-      heading.textContent = formatGroupLabel(key, courses);
+      heading.textContent = formatGroupLabel(key, courses, cachedCourseNames);
       section.append(heading);
 
       const list = document.createElement("ul");
@@ -239,7 +270,7 @@ export function initBookmarksTab(container, ctx) {
       await putRecord("bookmarks", record);
       await loadBookmarks();
       const label = isCourseSpecific
-        ? formatGroupLabel(String(courseId), ctx.getCourses())
+        ? formatGroupLabel(String(courseId), ctx.getCourses(), cachedCourseNames)
         : "General";
       setStatus(`Saved bookmark to ${label}.`, "success");
     } catch (err) {
@@ -292,7 +323,7 @@ export function initBookmarksTab(container, ctx) {
       await putRecord("bookmarks", record);
       await loadBookmarks();
       const label = isCourseSpecific
-        ? formatGroupLabel(String(courseId), ctx.getCourses())
+        ? formatGroupLabel(String(courseId), ctx.getCourses(), cachedCourseNames)
         : "General";
       setStatus(`Saved clipboard URL to ${label}.`, "success");
     } catch (err) {
@@ -378,7 +409,16 @@ export function initBookmarksTab(container, ctx) {
   loadBookmarks();
 
   return {
-    refresh: renderBookmarks
+    refresh: renderBookmarks,
+    onActivate: syncCourseNames,
+    focusFind(initialKey = "") {
+      searchInput.focus();
+      if (initialKey) {
+        searchInput.value += initialKey;
+        renderBookmarks();
+      }
+      return true;
+    }
   };
 }
 

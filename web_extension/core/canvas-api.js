@@ -1,6 +1,16 @@
 const CANVAS_URL_PATTERN = "https://*.instructure.com/*";
 
 /**
+ * Returns true if at least one *.instructure.com tab is currently open.
+ *
+ * @returns {Promise<boolean>}
+ */
+export async function hasCanvasTab() {
+  const tabs = await chrome.tabs.query({ url: CANVAS_URL_PATTERN });
+  return tabs.length > 0;
+}
+
+/**
  * Finds an open *.instructure.com tab to execute API calls against.
  * Prefers an active Canvas tab, otherwise returns the first matching tab.
  * Throws if no Canvas tab is open.
@@ -154,10 +164,6 @@ export async function fetchCourseFileModules(courseId) {
       .map((item) => ({
         id: item.id,
         title: typeof item.title === "string" ? item.title : `Untitled File #${item.content_id ?? item.id}`,
-        display_name:
-          typeof item.content_details?.display_name === "string"
-            ? item.content_details.display_name
-            : "",
         url: typeof item.url === "string" ? item.url : "",
         html_url: typeof item.html_url === "string" ? item.html_url : "",
         content_id: item.content_id
