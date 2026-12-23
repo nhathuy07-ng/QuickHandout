@@ -1,4 +1,4 @@
-import { FILTER_TYPE_LABELS } from "./filter-matcher.js";
+import { FILTER_TYPE_LABELS } from "../core/filter-matcher.js";
 
 /**
  * Creates and mounts a custom searchable dropdown button supporting both

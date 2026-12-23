@@ -13,6 +13,7 @@
     "https://*.instructure.com/*"
   ],
   "action": {
+    "default_title": "Open QuickHandout"
   },
   "background": {
     "service_worker": "background/service-worker.js",
