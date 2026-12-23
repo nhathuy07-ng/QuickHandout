@@ -193,26 +193,48 @@ export function initDownloadTab(container, ctx) {
     return out;
   }
 
+  function renderDefaultState() {
+    listArea.textContent = "";
+    const box = document.createElement("div");
+    box.className = "empty-state empty-state-lg";
+    box.textContent = "Choose a course from the dropdown above.";
+    listArea.append(box);
+  }
+
+  function renderEmptyState(label) {
+    listArea.textContent = "";
+    const box = document.createElement("div");
+    box.className = "empty-state empty-state-lg";
+    box.textContent = label;
+    listArea.append(box);
+  }
+
   function rerender() {
     if (currentCourseId === null) {
-      listArea.textContent = "";
+      renderDefaultState();
       counterLine.hidden = true;
       return;
     }
 
     const filteredModules = getFilteredModules();
-    renderModules(
-      listArea,
-      currentCourseId,
-      filteredModules,
-      ctx.getFilters(),
-      ctx.getHandlesById(),
-      existingFilesByHandle,
-      handleDownload
-    );
-
     const totalFiles = filteredModules.reduce((sum, mod) => sum + mod.files.length, 0);
     const modCount = filteredModules.length;
+
+    if (totalFiles === 0) {
+      const hasQuery = searchInput.value.trim().length > 0;
+      renderEmptyState(hasQuery ? "No matching files." : "No files in this course.");
+    } else {
+      renderModules(
+        listArea,
+        currentCourseId,
+        filteredModules,
+        ctx.getFilters(),
+        ctx.getHandlesById(),
+        existingFilesByHandle,
+        handleDownload
+      );
+    }
+
     counterLine.textContent = `${totalFiles} file${totalFiles === 1 ? "" : "s"} (${modCount} module${modCount === 1 ? "" : "s"})`;
     counterLine.hidden = false;
   }
@@ -255,6 +277,8 @@ export function initDownloadTab(container, ctx) {
     }
   });
 
+  renderDefaultState();
+
   return {
     refreshCoursesUI(courses) {
       dropdown.setCourses(courses);
@@ -264,7 +288,7 @@ export function initDownloadTab(container, ctx) {
         existingFilesByHandle = new Map();
         searchInput.value = "";
         searchInput.hidden = true;
-        listArea.textContent = "";
+        renderDefaultState();
         counterLine.hidden = true;
       }
     },
@@ -306,6 +330,9 @@ function createIcon(type) {
     ],
     spinner: [
       "M8 2a6 6 0 1 0 6 6"
+    ],
+    emptyFolder: [
+      "M2 4.25A1.25 1.25 0 0 1 3.25 3h3l1.5 1.75h5A1.25 1.25 0 0 1 14 6v5.75A1.25 1.25 0 0 1 12.75 13H3.25A1.25 1.25 0 0 1 2 11.75Z"
     ]
   };
 
