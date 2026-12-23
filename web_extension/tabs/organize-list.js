@@ -43,8 +43,8 @@ export function createOrganizeListView(container, ctx) {
   const searchInput = document.createElement("input");
   searchInput.type = "search";
   searchInput.className = "input list-search";
-  searchInput.placeholder = "Search filters…";
-  searchInput.setAttribute("aria-label", "Search filters");
+  searchInput.placeholder = "Search filters by name, course, type, or value…";
+  searchInput.setAttribute("aria-label", "Search filters by name, course, type, or value");
 
   const existingList = document.createElement("ul");
   existingList.className = "filters-list";

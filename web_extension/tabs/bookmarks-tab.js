@@ -68,8 +68,8 @@ export function initBookmarksTab(container, ctx) {
   const searchInput = document.createElement("input");
   searchInput.type = "search";
   searchInput.className = "input list-search";
-  searchInput.placeholder = "Search bookmarks…";
-  searchInput.setAttribute("aria-label", "Search bookmarks");
+  searchInput.placeholder = "Search bookmarks by title, URL, or course…";
+  searchInput.setAttribute("aria-label", "Search bookmarks by title, URL, or course");
 
   const listArea = document.createElement("div");
   listArea.className = "file-list";

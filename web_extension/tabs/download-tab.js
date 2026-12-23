@@ -45,8 +45,8 @@ export function initDownloadTab(container, ctx) {
   const searchInput = document.createElement("input");
   searchInput.type = "search";
   searchInput.className = "input list-search";
-  searchInput.placeholder = "Search files…";
-  searchInput.setAttribute("aria-label", "Search files");
+  searchInput.placeholder = "Search files by title or module…";
+  searchInput.setAttribute("aria-label", "Search files by title or module");
   searchInput.hidden = true;
 
   const listArea = document.createElement("div");

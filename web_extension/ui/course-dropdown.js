@@ -51,8 +51,8 @@ export function createCourseDropdown(container, options) {
   const searchInput = document.createElement("input");
   searchInput.type = "search";
   searchInput.className = "dropdown-search";
-  searchInput.placeholder = "Search courses…";
-  searchInput.setAttribute("aria-label", "Search courses");
+  searchInput.placeholder = "Search courses by name, code, or ID…";
+  searchInput.setAttribute("aria-label", "Search courses by name, code, or ID");
 
   const list = document.createElement("ul");
   list.className = "dropdown-list";
