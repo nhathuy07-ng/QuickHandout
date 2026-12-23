@@ -110,3 +110,26 @@ export function matchFilter(courseId, filename, filters, handlesById) {
   return winner;
 }
 
+/**
+ * Returns a unique filter name against `usedNames` (case-insensitive Set of lowercase names).
+ * Appends ` (2)`, ` (3)`, ... if the name is already taken.
+ * Adds the returned lowercase name to `usedNames`.
+ *
+ * @param {string} rawName
+ * @param {Set<string>} usedNames
+ * @returns {string}
+ */
+export function deduplicateFilterName(rawName, usedNames) {
+  const base = rawName.trim();
+  let candidate = base;
+  let counter = 2;
+
+  while (usedNames.has(candidate.toLowerCase())) {
+    candidate = `${base} (${counter})`;
+    counter++;
+  }
+
+  usedNames.add(candidate.toLowerCase());
+  return candidate;
+}
+

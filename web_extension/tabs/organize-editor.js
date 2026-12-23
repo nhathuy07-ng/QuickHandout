@@ -1,6 +1,11 @@
 import { fetchCourseFileModules } from "../core/canvas-api.js";
 import { putRecord } from "../core/db.js";
-import { FILTER_TYPE_LABELS, testFilterMatch, validateFilter } from "../core/filter-matcher.js";
+import {
+  deduplicateFilterName,
+  FILTER_TYPE_LABELS,
+  testFilterMatch,
+  validateFilter
+} from "../core/filter-matcher.js";
 import { pickDirectory } from "../core/fs.js";
 import { createCourseDropdown } from "../ui/course-dropdown.js";
 
@@ -10,6 +15,7 @@ import { createCourseDropdown } from "../ui/course-dropdown.js";
  * @param {HTMLElement} container
  * @param {object} ctx
  * @param {() => object[]} ctx.getCourses
+ * @param {() => object[]} ctx.getFilters
  * @param {() => Map<string, object>} ctx.getHandlesById
  * @param {() => Promise<void>} ctx.onSaved
  * @param {() => void} ctx.onCancel
@@ -33,7 +39,8 @@ export function createOrganizeEditorView(container, ctx) {
   const nameInput = document.createElement("input");
   nameInput.type = "text";
   nameInput.className = "input";
-  nameInput.placeholder = "Filter name (optional)";
+  nameInput.placeholder = "Filter name";
+  nameInput.required = true;
 
   const courseSlot = document.createElement("div");
 
@@ -231,7 +238,7 @@ export function createOrganizeEditorView(container, ctx) {
     editingFilter = filter;
     formTitle.textContent = "Edit filter";
     submitBtn.textContent = "Save filter";
-    nameInput.value = typeof filter.name === "string" ? filter.name : "";
+    nameInput.value = filter.name;
     typeSelect.value = filter.filterType in FILTER_TYPE_LABELS ? filter.filterType : "startsWith";
     valueInput.value = filter.filterValue ?? "";
 
@@ -269,6 +276,12 @@ export function createOrganizeEditorView(container, ctx) {
 
   form.addEventListener("submit", async (e) => {
     e.preventDefault();
+    const filterName = nameInput.value.trim();
+    if (!filterName) {
+      showFormError("Filter name is required.");
+      return;
+    }
+
     const courseId = courseDropdown.getSelected();
     if (courseId === null) {
       showFormError("Select a course first.");
@@ -297,9 +310,17 @@ export function createOrganizeEditorView(container, ctx) {
 
     showFormError(null);
 
+    const usedNames = new Set(
+      ctx
+        .getFilters()
+        .filter((f) => !editingFilter || f.id !== editingFilter.id)
+        .map((f) => f.name.toLowerCase())
+    );
+    const uniqueName = deduplicateFilterName(filterName, usedNames);
+
     await putRecord("filters", {
       id: editingFilter ? editingFilter.id : crypto.randomUUID(),
-      name: nameInput.value.trim(),
+      name: uniqueName,
       courseId,
       filterType,
       filterValue,

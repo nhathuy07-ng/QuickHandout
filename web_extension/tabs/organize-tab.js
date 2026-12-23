@@ -1,9 +1,10 @@
 import { createOrganizeEditorView } from "./organize-editor.js";
+import { createOrganizeImportView } from "./organize-import.js";
 import { createOrganizeListView } from "./organize-list.js";
 
 /**
- * Coordinates switching between the Existing Filters list screen and the
- * Filter Adder / Editor screen inside #panel-organize.
+ * Coordinates switching between the Existing Filters list screen, the Filter
+ * Adder / Editor screen, and the Import Filters screen inside #panel-organize.
  *
  * @param {HTMLElement} container - #panel-organize
  * @param {object} ctx
@@ -18,37 +19,47 @@ export function initOrganizeTab(container, ctx) {
 
   const listScreen = document.createElement("div");
   listScreen.className = "organize-screen";
+
   const editorScreen = document.createElement("div");
   editorScreen.className = "organize-screen";
   editorScreen.hidden = true;
 
-  container.append(listScreen, editorScreen);
+  const importScreen = document.createElement("div");
+  importScreen.className = "organize-screen";
+  importScreen.hidden = true;
 
-  function showList() {
-    editorScreen.hidden = true;
-    listScreen.hidden = false;
-    listView.refresh();
+  container.append(listScreen, editorScreen, importScreen);
+
+  function showOnly(target) {
+    listScreen.hidden = target !== listScreen;
+    editorScreen.hidden = target !== editorScreen;
+    importScreen.hidden = target !== importScreen;
   }
 
-  function showEditor() {
-    listScreen.hidden = true;
-    editorScreen.hidden = false;
+  function showList() {
+    showOnly(listScreen);
+    listView.refresh();
   }
 
   const listView = createOrganizeListView(listScreen, {
     ...ctx,
     onAddFilter() {
       editorView.openForCreate();
-      showEditor();
+      showOnly(editorScreen);
     },
     onEditFilter(filter) {
       editorView.openForEdit(filter);
-      showEditor();
+      showOnly(editorScreen);
+    },
+    onImportFilters(pendingFilters) {
+      importView.openForImport(pendingFilters);
+      showOnly(importScreen);
     }
   });
 
   const editorView = createOrganizeEditorView(editorScreen, {
     getCourses: ctx.getCourses,
+    getFilters: ctx.getFilters,
     getHandlesById: ctx.getHandlesById,
     async onSaved() {
       await ctx.onFiltersChanged();
@@ -59,14 +70,24 @@ export function initOrganizeTab(container, ctx) {
     }
   });
 
+  const importView = createOrganizeImportView(importScreen, {
+    getCourses: ctx.getCourses,
+    getFilters: ctx.getFilters,
+    async onDone() {
+      await ctx.onFiltersChanged();
+      showList();
+    }
+  });
+
   return {
     refresh() {
       listView.refresh();
       editorView.refreshCourses();
     },
     showMissingDirReview(missingFilters) {
-      showList();
-      listView.showMissingDirReview(missingFilters);
+      if (!missingFilters || missingFilters.length === 0) return;
+      importView.openForMissingReview(missingFilters);
+      showOnly(importScreen);
     }
   };
 }
