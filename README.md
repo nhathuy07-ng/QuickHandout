@@ -1,4 +1,4 @@
-# Coursefetch
+# QuickHandout
 
 Chromium Manifest V3 web extension to download, organize, and bookmark course files for Canvas LMS.
 
@@ -7,7 +7,7 @@ Chromium Manifest V3 web extension to download, organize, and bookmark course fi
 1. Open Chrome (or any Chromium-based browser) and navigate to `chrome://extensions`.
 2. Toggle **Developer mode** on (top-right corner).
 3. Click **Load unpacked** and select the `web_extension/` folder in this repository.
-4. Pin **Coursefetch** to the toolbar if desired.
+4. Pin **QuickHandout** to the toolbar if desired.
 5. Open and sign in to your Canvas site (`https://*.instructure.com`) in any tab.
 6. Click the extension toolbar icon to open the standalone popup window.
 

@@ -1,6 +1,6 @@
 {
   "manifest_version": 3,
-  "name": "Coursefetch",
+  "name": "QuickHandout",
   "version": "0.1.0",
   "description": "Download, organize, and bookmark course files for Canvas LMS.",
   "permissions": [
@@ -13,7 +13,6 @@
     "https://*.instructure.com/*"
   ],
   "action": {
-    "default_title": "Open Coursefetch"
   },
   "background": {
     "service_worker": "background/service-worker.js",
