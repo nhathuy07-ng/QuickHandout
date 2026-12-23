@@ -1,0 +1,322 @@
+import { fetchCourseFileModules } from "../core/canvas-api.js";
+import { putRecord } from "../core/db.js";
+import { FILTER_TYPE_LABELS, testFilterMatch, validateFilter } from "../core/filter-matcher.js";
+import { pickDirectory } from "../core/fs.js";
+import { createCourseDropdown } from "../ui/course-dropdown.js";
+
+/**
+ * Mounts the Filter Adder / Editor screen (reused for both adding and editing filters).
+ *
+ * @param {HTMLElement} container
+ * @param {object} ctx
+ * @param {() => object[]} ctx.getCourses
+ * @param {() => Map<string, object>} ctx.getHandlesById
+ * @param {() => Promise<void>} ctx.onSaved
+ * @param {() => void} ctx.onCancel
+ * @returns {{
+ *   refreshCourses: () => void,
+ *   openForCreate: () => void,
+ *   openForEdit: (filter: object) => void
+ * }}
+ */
+export function createOrganizeEditorView(container, ctx) {
+  container.textContent = "";
+
+  const form = document.createElement("form");
+  form.className = "filter-form";
+  form.noValidate = true;
+
+  const formTitle = document.createElement("h4");
+  formTitle.className = "section-heading";
+  formTitle.textContent = "New filter";
+
+  const nameInput = document.createElement("input");
+  nameInput.type = "text";
+  nameInput.className = "input";
+  nameInput.placeholder = "Filter name (optional)";
+
+  const courseSlot = document.createElement("div");
+
+  const ruleRow = document.createElement("div");
+  ruleRow.className = "form-row";
+
+  const typeSelect = document.createElement("select");
+  typeSelect.className = "input";
+  for (const [value, label] of Object.entries(FILTER_TYPE_LABELS)) {
+    const opt = document.createElement("option");
+    opt.value = value;
+    opt.textContent = label;
+    typeSelect.append(opt);
+  }
+
+  const valueInput = document.createElement("input");
+  valueInput.type = "text";
+  valueInput.className = "input input-grow";
+  valueInput.placeholder = "Match value…";
+
+  ruleRow.append(typeSelect, valueInput);
+
+  const errorLine = document.createElement("div");
+  errorLine.className = "form-error";
+  errorLine.hidden = true;
+
+  const folderRow = document.createElement("div");
+  folderRow.className = "form-row";
+
+  const pickFolderBtn = document.createElement("button");
+  pickFolderBtn.type = "button";
+  pickFolderBtn.className = "btn";
+  pickFolderBtn.textContent = "Choose folder";
+
+  const pickedFolderLabel = document.createElement("span");
+  pickedFolderLabel.className = "muted-label";
+  pickedFolderLabel.textContent = "No folder selected";
+
+  folderRow.append(pickFolderBtn, pickedFolderLabel);
+
+  const previewSection = document.createElement("div");
+  previewSection.className = "preview-section";
+
+  const previewHeading = document.createElement("h4");
+  previewHeading.className = "section-heading";
+  previewHeading.textContent = "Matching preview";
+
+  const previewList = document.createElement("ul");
+  previewList.className = "preview-list";
+
+  previewSection.append(previewHeading, previewList);
+
+  // 50 / 50 action buttons row
+  const actionsRow = document.createElement("div");
+  actionsRow.className = "editor-actions";
+
+  const discardBtn = document.createElement("button");
+  discardBtn.type = "button";
+  discardBtn.className = "btn";
+  discardBtn.textContent = "Discard change";
+
+  const submitBtn = document.createElement("button");
+  submitBtn.type = "submit";
+  submitBtn.className = "btn btn-primary";
+  submitBtn.textContent = "Add filter";
+
+  actionsRow.append(discardBtn, submitBtn);
+
+  form.append(formTitle, nameInput, courseSlot, ruleRow, errorLine, folderRow, previewSection, actionsRow);
+  container.append(form);
+
+  let editingFilter = null;
+  let pickedDir = null;
+  let existingHandleId = null;
+  let existingFolderName = null;
+  let previewFiles = [];
+  let previewLoadId = 0;
+
+  const courseDropdown = createCourseDropdown(courseSlot, {
+    placeholder: "Select a course",
+    onSelect(courseId) {
+      loadPreviewFiles(courseId);
+    }
+  });
+
+  function showFormError(message) {
+    if (!message) {
+      errorLine.hidden = true;
+      errorLine.textContent = "";
+      return;
+    }
+    errorLine.hidden = false;
+    errorLine.textContent = message;
+  }
+
+  async function loadPreviewFiles(courseId) {
+    const loadId = ++previewLoadId;
+    previewFiles = [];
+    previewList.textContent = "";
+
+    const loading = document.createElement("li");
+    loading.className = "preview-empty";
+    loading.textContent = "Loading files…";
+    previewList.append(loading);
+
+    try {
+      const modules = await fetchCourseFileModules(courseId);
+      if (loadId !== previewLoadId) return;
+
+      previewFiles = modules.flatMap((m) => m.files);
+      renderPreview();
+    } catch (err) {
+      if (loadId !== previewLoadId) return;
+      previewList.textContent = "";
+      const errItem = document.createElement("li");
+      errItem.className = "preview-empty is-error";
+      errItem.textContent = err instanceof Error ? err.message : String(err);
+      previewList.append(errItem);
+    }
+  }
+
+  function renderPreview() {
+    previewList.textContent = "";
+
+    if (courseDropdown.getSelected() === null) {
+      const empty = document.createElement("li");
+      empty.className = "preview-empty";
+      empty.textContent = "Select a course to preview matching files.";
+      previewList.append(empty);
+      previewHeading.textContent = "Matching preview";
+      return;
+    }
+
+    if (previewFiles.length === 0) {
+      const empty = document.createElement("li");
+      empty.className = "preview-empty";
+      empty.textContent = "No files in this course.";
+      previewList.append(empty);
+      previewHeading.textContent = "Matching preview";
+      return;
+    }
+
+    const filterType = typeSelect.value;
+    const filterValue = valueInput.value;
+    const validation = validateFilter(filterType, filterValue);
+    const candidate = { filterType, filterValue };
+
+    if (filterValue.length > 0 && !validation.valid) {
+      showFormError(validation.error);
+    } else {
+      showFormError(null);
+    }
+
+    let matchCount = 0;
+    for (const file of previewFiles) {
+      const matched = validation.valid && testFilterMatch(candidate, file.title);
+      if (matched) matchCount++;
+
+      const li = document.createElement("li");
+      li.className = matched ? "preview-item is-match" : "preview-item";
+      li.textContent = file.title;
+      li.title = file.title;
+      previewList.append(li);
+    }
+
+    previewHeading.textContent =
+      validation.valid ? `Matching preview (${matchCount}/${previewFiles.length})` : "Matching preview";
+  }
+
+  function resetState() {
+    editingFilter = null;
+    pickedDir = null;
+    existingHandleId = null;
+    existingFolderName = null;
+    previewFiles = [];
+    previewLoadId++;
+    showFormError(null);
+  }
+
+  function openForCreate() {
+    resetState();
+    formTitle.textContent = "New filter";
+    submitBtn.textContent = "Add filter";
+    nameInput.value = "";
+    typeSelect.value = "startsWith";
+    valueInput.value = "";
+    pickedFolderLabel.textContent = "No folder selected";
+    courseDropdown.setCourses(ctx.getCourses());
+    courseDropdown.setSelected(null);
+    renderPreview();
+  }
+
+  function openForEdit(filter) {
+    resetState();
+    editingFilter = filter;
+    formTitle.textContent = "Edit filter";
+    submitBtn.textContent = "Save filter";
+    nameInput.value = typeof filter.name === "string" ? filter.name : "";
+    typeSelect.value = filter.filterType in FILTER_TYPE_LABELS ? filter.filterType : "startsWith";
+    valueInput.value = filter.filterValue ?? "";
+
+    existingHandleId = filter.handleId ?? null;
+    const existingRecord = existingHandleId ? ctx.getHandlesById().get(existingHandleId) : null;
+    existingFolderName = existingRecord?.name || filter.folderName || null;
+    pickedFolderLabel.textContent = existingRecord?.handle
+      ? existingFolderName || "Selected folder"
+      : "No folder selected";
+
+    courseDropdown.setCourses(ctx.getCourses());
+    courseDropdown.setSelected(filter.courseId);
+    loadPreviewFiles(filter.courseId);
+  }
+
+  typeSelect.addEventListener("change", renderPreview);
+  valueInput.addEventListener("input", renderPreview);
+
+  pickFolderBtn.addEventListener("click", async () => {
+    try {
+      pickedDir = await pickDirectory();
+      pickedFolderLabel.textContent = pickedDir.name;
+      showFormError(null);
+    } catch (err) {
+      if (err?.name !== "AbortError") {
+        showFormError(err instanceof Error ? err.message : String(err));
+      }
+    }
+  });
+
+  discardBtn.addEventListener("click", () => {
+    resetState();
+    ctx.onCancel();
+  });
+
+  form.addEventListener("submit", async (e) => {
+    e.preventDefault();
+    const courseId = courseDropdown.getSelected();
+    if (courseId === null) {
+      showFormError("Select a course first.");
+      return;
+    }
+
+    const filterType = typeSelect.value;
+    const filterValue = valueInput.value;
+    const validation = validateFilter(filterType, filterValue);
+    if (!validation.valid) {
+      showFormError(validation.error);
+      return;
+    }
+
+    let handleId = existingHandleId;
+    let folderName = existingFolderName;
+
+    if (pickedDir) {
+      await putRecord("dirHandles", pickedDir);
+      handleId = pickedDir.id;
+      folderName = pickedDir.name;
+    } else if (!editingFilter) {
+      showFormError("Choose a destination folder.");
+      return;
+    }
+
+    showFormError(null);
+
+    await putRecord("filters", {
+      id: editingFilter ? editingFilter.id : crypto.randomUUID(),
+      name: nameInput.value.trim(),
+      courseId,
+      filterType,
+      filterValue,
+      handleId,
+      folderName
+    });
+
+    resetState();
+    await ctx.onSaved();
+  });
+
+  return {
+    refreshCourses() {
+      courseDropdown.setCourses(ctx.getCourses());
+    },
+    openForCreate,
+    openForEdit
+  };
+}
+
