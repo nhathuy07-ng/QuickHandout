@@ -2,43 +2,34 @@ const fs = require("node:fs/promises");
 const path = require("node:path");
 const { app } = require("electron");
 
-const FILES = {
-  rules: "rules.json",
-  bookmarks: "bookmarks.json",
-  courseNames: "course-names.json"
-};
+const RULES_FILE = "rules.json";
 
-function filePath(key) {
-  return path.join(app.getPath("userData"), FILES[key]);
+function rulesPath() {
+  return path.join(app.getPath("userData"), RULES_FILE);
 }
 
-async function readJson(key, fallback) {
+async function getRules() {
   try {
-    const raw = await fs.readFile(filePath(key), "utf8");
-    return JSON.parse(raw);
+    const raw = await fs.readFile(rulesPath(), "utf8");
+    const parsed = JSON.parse(raw);
+    return Array.isArray(parsed) ? parsed : [];
   } catch (err) {
     if (err && err.code === "ENOENT") {
-      return fallback;
+      return [];
     }
     throw err;
   }
 }
 
-async function writeJson(key, data) {
-  const target = filePath(key);
+async function saveRules(rules) {
+  const target = rulesPath();
   const tmp = `${target}.tmp`;
   await fs.mkdir(path.dirname(target), { recursive: true });
-  await fs.writeFile(tmp, JSON.stringify(data, null, 2), "utf8");
+  await fs.writeFile(tmp, JSON.stringify(Array.isArray(rules) ? rules : [], null, 2), "utf8");
   await fs.rename(tmp, target);
 }
 
 module.exports = {
-  getRules: () => readJson("rules", []),
-  saveRules: (rules) => writeJson("rules", Array.isArray(rules) ? rules : []),
-  getBookmarks: () => readJson("bookmarks", []),
-  saveBookmarks: (bookmarks) => writeJson("bookmarks", Array.isArray(bookmarks) ? bookmarks : []),
-  getCourseNames: () => readJson("courseNames", {}),
-  saveCourseNames: (names) =>
-    writeJson("courseNames", names && typeof names === "object" && !Array.isArray(names) ? names : {})
+  getRules,
+  saveRules
 };
-

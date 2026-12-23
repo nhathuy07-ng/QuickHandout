@@ -22,3 +22,20 @@ Because this extension uses raw HTML/CSS/ES modules with no build step:
 
 If you want automatic reload on file save during development, you can install a Chromium dev-reloader extension (e.g. *Extensions Reloader*) from the Chrome Web Store, or load `web_extension/` normally and use `Ctrl+R` / `Cmd+R` inside the popup window (which is usually fastest since no build step is involved).
 
+## Desktop App (Electron)
+
+```bash
+cd desktop
+npm install
+npm start
+```
+
+### Building Linux AppImage
+
+```bash
+cd desktop
+npm run build
+```
+
+The AppImage is written to `desktop/dist/`. App data (`rules.json`, `auth.bin`) persists outside the AppImage in `~/.config/quickhandout/` (Linux), `~/Library/Application Support/QuickHandout/` (macOS), or `%APPDATA%\QuickHandout\` (Windows).
+

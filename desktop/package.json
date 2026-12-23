@@ -1,7 +1,7 @@
 {
   "name": "quickhandout",
   "version": "0.1.0",
-  "description": "Download, organize, and bookmark course files for Canvas LMS.",
+  "description": "Download and organize course files for Canvas LMS.",
   "main": "main/main.js",
   "scripts": {
     "start": "electron .",

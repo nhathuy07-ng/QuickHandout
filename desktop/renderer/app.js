@@ -1,4 +1,5 @@
 import { initDownloadTab } from "./tabs/download-tab.js";
+import { initOrganizeTab } from "./tabs/organize-tab.js";
 import { initShortcuts } from "./ui/shortcuts.js";
 
 const insecureBanner = document.getElementById("insecure-banner");
@@ -12,8 +13,7 @@ const appShell = document.getElementById("app-shell");
 const tabButtons = document.querySelectorAll('.tab-bar button[role="tab"]');
 const panels = {
   download: document.getElementById("panel-download"),
-  organize: document.getElementById("panel-organize"),
-  bookmarks: document.getElementById("panel-bookmarks")
+  organize: document.getElementById("panel-organize")
 };
 
 let courses = [];
@@ -49,15 +49,43 @@ const downloadTab = initDownloadTab(panels.download, {
   }
 });
 
+const organizeTab = initOrganizeTab(panels.organize, {
+  getCourses: () => courses,
+  getRules: () => rules,
+  onRulesChanged: loadRules
+});
+
 initShortcuts({
   getActiveTab: () => activeTab,
   handlers: {
     download: {
       onFind: () => downloadTab.focusFind(""),
       onType: (key) => downloadTab.focusFind(key)
+    },
+    organize: {
+      onFind: () => organizeTab.focusFind(""),
+      onType: (key) => organizeTab.focusFind(key)
     }
   }
 });
+
+async function loadRules({ probeMissing = false } = {}) {
+  rules = await window.qh.store.getRules();
+  organizeTab.refresh();
+  await downloadTab.refreshRules();
+
+  if (probeMissing) {
+    const missing = [];
+    for (const rule of rules) {
+      if (!rule.folderPath || !(await window.qh.fs.dirExists(rule.folderPath))) {
+        missing.push(rule);
+      }
+    }
+    if (missing.length > 0) {
+      organizeTab.showMissingDirReview(missing);
+    }
+  }
+}
 
 async function refreshCourses() {
   downloadTab.setLoading(true);
@@ -66,6 +94,7 @@ async function refreshCourses() {
   try {
     courses = await window.qh.canvas.getCourses();
     downloadTab.refreshItems(courses, rules);
+    organizeTab.refresh();
     downloadTab.clearStatus();
   } catch (err) {
     downloadTab.setStatus(err instanceof Error ? err.message : String(err), "error");
@@ -75,7 +104,7 @@ async function refreshCourses() {
 }
 
 async function bootstrapSignedIn() {
-  rules = await window.qh.store.getRules();
+  await loadRules({ probeMissing: true });
   await refreshCourses();
 }
 

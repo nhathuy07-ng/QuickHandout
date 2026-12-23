@@ -8,11 +8,7 @@ contextBridge.exposeInMainWorld("qh", {
   },
   store: {
     getRules: () => ipcRenderer.invoke("store:getRules"),
-    saveRules: (rules) => ipcRenderer.invoke("store:saveRules", rules),
-    getBookmarks: () => ipcRenderer.invoke("store:getBookmarks"),
-    saveBookmarks: (bookmarks) => ipcRenderer.invoke("store:saveBookmarks", bookmarks),
-    getCourseNames: () => ipcRenderer.invoke("store:getCourseNames"),
-    saveCourseNames: (names) => ipcRenderer.invoke("store:saveCourseNames", names)
+    saveRules: (rules) => ipcRenderer.invoke("store:saveRules", rules)
   },
   canvas: {
     getCourses: () => ipcRenderer.invoke("canvas:getCourses"),
