@@ -1,0 +1,41 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self'; style-src 'self';">
+  <title>QuickHandout</title>
+  <link rel="stylesheet" href="styles.css">
+</head>
+<body>
+  <div id="insecure-banner" class="warning-banner" hidden>
+    <span>OS keychain encryption is unavailable. Your Canvas session is stored unencrypted on disk.</span>
+    <button id="insecure-banner-close" type="button" class="banner-close" title="Dismiss" aria-label="Dismiss warning">×</button>
+  </div>
+
+  <section id="auth-screen" class="auth-screen" hidden>
+    <form id="auth-form" class="auth-form" novalidate>
+      <h2 class="auth-title">Sign in to Canvas</h2>
+      <input id="canvas-url-input" type="url" class="input" placeholder="https://school.instructure.com" required>
+      <button id="sign-in-btn" type="submit" class="btn btn-primary">Sign in</button>
+      <div id="auth-error" class="form-error" hidden></div>
+    </form>
+  </section>
+
+  <div id="app-shell" class="app-shell" hidden>
+    <nav class="tab-bar" role="tablist">
+      <button type="button" role="tab" data-tab="download" aria-selected="true">Download</button>
+      <button type="button" role="tab" data-tab="organize" aria-selected="false">Save rules</button>
+      <button type="button" role="tab" data-tab="bookmarks" aria-selected="false">Bookmarks</button>
+    </nav>
+
+    <main id="tab-content">
+      <section id="panel-download" role="tabpanel"></section>
+      <section id="panel-organize" role="tabpanel" hidden></section>
+      <section id="panel-bookmarks" role="tabpanel" hidden></section>
+    </main>
+  </div>
+
+  <script type="module" src="app.js"></script>
+</body>
+</html>
