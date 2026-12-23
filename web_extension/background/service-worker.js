@@ -1,5 +1,5 @@
 const WINDOW_URL = chrome.runtime.getURL("ui/index.html");
-const WINDOW_WIDTH = 520;
+const WINDOW_WIDTH = 620;
 const WINDOW_HEIGHT = 720;
 
 function parseCourseIdFromCanvasTab(tab) {

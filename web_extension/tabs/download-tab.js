@@ -137,7 +137,7 @@ export function initDownloadTab(container, ctx) {
     if (originalIcon) {
       originalIcon.replaceWith(throbberIcon);
     }
-    setStatus(`${confirmOverwrite ? "Updating" : "Downloading"} ${file.title}…`, "neutral", {
+    setStatus(`${confirmOverwrite ? "Re-downloading" : "Downloading"} ${file.title}…`, "neutral", {
       autoClearMs: 0,
       dismissible: false
     });
@@ -400,10 +400,10 @@ function renderModules(
 
       if (file.url) {
         if (matched && existsOnDisk) {
-          const updateBtn = createActionButton("update", "Update", (btn) => {
+          const redownloadBtn = createActionButton("update", "Re-download", (btn) => {
             onDownload(file, matched, btn, { confirmOverwrite: true });
           });
-          actions.append(updateBtn);
+          actions.append(redownloadBtn);
         } else {
           const downloadBtn = createActionButton("download", "Download", (btn) => {
             onDownload(file, matched, btn, { confirmOverwrite: false });
