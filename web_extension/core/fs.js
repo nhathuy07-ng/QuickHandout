@@ -75,6 +75,32 @@ export async function probeDirExists(handle) {
 }
 
 /**
+ * Lists all file names currently inside `dirHandle` (non-recursive).
+ * Returns null if permission is not currently granted (never prompts) or if the handle fails.
+ *
+ * @param {FileSystemDirectoryHandle | null} dirHandle
+ * @returns {Promise<Set<string> | null>}
+ */
+export async function listFilesInDir(dirHandle) {
+  if (!dirHandle) return null;
+
+  const state = await queryDirPermission(dirHandle);
+  if (state !== "granted") return null;
+
+  try {
+    const names = new Set();
+    for await (const [name, entry] of dirHandle.entries()) {
+      if (entry.kind === "file") {
+        names.add(name);
+      }
+    }
+    return names;
+  } catch {
+    return null;
+  }
+}
+
+/**
  * Checks if a file already exists in the given directory.
  * Returns true if present, false if NotFoundError.
  * @param {FileSystemDirectoryHandle} dirHandle
