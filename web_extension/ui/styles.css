@@ -125,11 +125,37 @@ main>[role="tabpanel"] {
 }
 
 .status-line {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
   flex-shrink: 0;
   margin-top: 8px;
-  min-height: 18px;
   color: var(--muted);
   font-size: 12px;
+}
+
+.status-text {
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.status-close {
+  flex-shrink: 0;
+  padding: 0 2px;
+  border: none;
+  background: transparent;
+  color: inherit;
+  font: inherit;
+  font-size: 14px;
+  line-height: 1;
+  cursor: pointer;
+  opacity: 0.7;
+}
+
+.status-close:hover {
+  opacity: 1;
 }
 
 .status-line.is-error {

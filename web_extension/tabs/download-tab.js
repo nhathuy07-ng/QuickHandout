@@ -3,6 +3,7 @@ import { downloadCourseFile } from "../core/downloader.js";
 import { isFilterComplete, matchFilter } from "../core/filter-matcher.js";
 import { ensureDirPermission, listFilesInDir, queryDirPermission } from "../core/fs.js";
 import { createCourseDropdown } from "../ui/course-dropdown.js";
+import { createStatusBar } from "../ui/status-bar.js";
 
 /**
  * Initializes the Download tab: mounts the custom searchable course dropdown,
@@ -37,11 +38,6 @@ export function initDownloadTab(container, ctx) {
 
   toolbar.append(dropdownSlot, refreshBtn);
 
-  const statusLine = document.createElement("div");
-  statusLine.className = "status-line";
-  statusLine.setAttribute("role", "status");
-  statusLine.setAttribute("aria-live", "polite");
-
   const searchInput = document.createElement("input");
   searchInput.type = "search";
   searchInput.className = "input list-search";
@@ -52,7 +48,9 @@ export function initDownloadTab(container, ctx) {
   const listArea = document.createElement("div");
   listArea.className = "file-list";
 
-  container.append(toolbar, statusLine, searchInput, listArea);
+  container.append(toolbar);
+  const statusBar = createStatusBar(container);
+  container.append(searchInput, listArea);
 
   let activeLoadId = 0;
   let currentCourseId = null;
@@ -66,15 +64,8 @@ export function initDownloadTab(container, ctx) {
     }
   });
 
-  function setStatus(content, tone = "neutral") {
-    statusLine.textContent = "";
-    if (typeof content === "string") {
-      statusLine.textContent = content;
-    } else if (Array.isArray(content)) {
-      statusLine.append(...content);
-    }
-    statusLine.classList.toggle("is-error", tone === "error");
-    statusLine.classList.toggle("is-success", tone === "success");
+  function setStatus(content, tone = "neutral", options) {
+    statusBar.set(content, tone, options);
   }
 
   function setLoading(loading) {
@@ -138,7 +129,9 @@ export function initDownloadTab(container, ctx) {
     if (originalIcon) {
       originalIcon.replaceWith(throbberIcon);
     }
-    setStatus(`${confirmOverwrite ? "Updating" : "Downloading"} ${file.title}…`);
+    setStatus(`${confirmOverwrite ? "Updating" : "Downloading"} ${file.title}…`, "neutral", {
+      autoClearMs: 0
+    });
 
     try {
       const result = await downloadCourseFile(file, matchedFilter, {
@@ -218,7 +211,7 @@ export function initDownloadTab(container, ctx) {
     searchInput.value = "";
     searchInput.hidden = false;
     listArea.textContent = "";
-    setStatus("Loading files…");
+    setStatus("Loading files…", "neutral", { autoClearMs: 0 });
 
     try {
       const [modules] = await Promise.all([

@@ -1,5 +1,6 @@
 import { getCanvasTab } from "../core/canvas-api.js";
 import { deleteRecord, getAll, putRecord } from "../core/db.js";
+import { createStatusBar } from "../ui/status-bar.js";
 
 /**
  * Parses Canvas course ID from a URL matching /\/courses\/(\d+)/.
@@ -60,11 +61,6 @@ export function initBookmarksTab(container, ctx) {
 
   actionRow.append(saveTabBtn, saveClipboardBtn);
 
-  const statusLine = document.createElement("div");
-  statusLine.className = "status-line";
-  statusLine.setAttribute("role", "status");
-  statusLine.setAttribute("aria-live", "polite");
-
   const searchInput = document.createElement("input");
   searchInput.type = "search";
   searchInput.className = "input list-search";
@@ -93,14 +89,14 @@ export function initBookmarksTab(container, ctx) {
   importInput.hidden = true;
 
   footer.append(exportBtn, importBtn, importInput);
-  container.append(actionRow, statusLine, searchInput, listArea, footer);
+  container.append(actionRow);
+  const statusBar = createStatusBar(container);
+  container.append(searchInput, listArea, footer);
 
   let bookmarks = [];
 
-  function setStatus(message, tone = "neutral") {
-    statusLine.textContent = message;
-    statusLine.classList.toggle("is-error", tone === "error");
-    statusLine.classList.toggle("is-success", tone === "success");
+  function setStatus(message, tone = "neutral", options) {
+    statusBar.set(message, tone, options);
   }
 
   async function loadBookmarks() {
