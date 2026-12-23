@@ -1,6 +1,7 @@
 import { fetchCourseFileModules } from "../core/canvas-api.js";
 import { downloadCourseFile } from "../core/downloader.js";
-import { matchFilter } from "../core/filter-matcher.js";
+import { isFilterComplete, matchFilter } from "../core/filter-matcher.js";
+import { ensureDirPermission, listFilesInDir, queryDirPermission } from "../core/fs.js";
 import { createCourseDropdown } from "../ui/course-dropdown.js";
 
 /**
@@ -49,17 +50,24 @@ export function initDownloadTab(container, ctx) {
   let activeLoadId = 0;
   let currentCourseId = null;
   let currentModules = [];
+  let existingFilesByHandle = new Map();
 
   const dropdown = createCourseDropdown(dropdownSlot, {
     placeholder: "Select a course",
     onSelect(courseId) {
-      loadCourseFiles(courseId);
+      loadCourseFiles(courseId, { requestPermission: true });
     }
   });
 
-  function setStatus(message, isError = false) {
-    statusLine.textContent = message;
-    statusLine.classList.toggle("is-error", isError);
+  function setStatus(content, tone = "neutral") {
+    statusLine.textContent = "";
+    if (typeof content === "string") {
+      statusLine.textContent = content;
+    } else if (Array.isArray(content)) {
+      statusLine.append(...content);
+    }
+    statusLine.classList.toggle("is-error", tone === "error");
+    statusLine.classList.toggle("is-success", tone === "success");
   }
 
   function setLoading(loading) {
@@ -68,10 +76,61 @@ export function initDownloadTab(container, ctx) {
     refreshBtn.textContent = loading ? "Loading…" : "Refresh";
   }
 
+  /**
+   * Checks permissions and lists existing files in every directory referenced by
+   * complete filters for the currently selected course.
+   */
+  async function scanExistingFiles(courseId, { requestPermission = false } = {}) {
+    const nextMap = new Map();
+    if (courseId === null) {
+      existingFilesByHandle = nextMap;
+      return;
+    }
+
+    const filters = ctx.getFilters();
+    const handlesById = ctx.getHandlesById();
+    const handleIds = new Set();
+
+    for (const filter of filters) {
+      if (filter.courseId !== courseId) continue;
+      if (!isFilterComplete(filter, handlesById)) continue;
+      handleIds.add(filter.handleId);
+    }
+
+    for (const handleId of handleIds) {
+      const handle = handlesById.get(handleId)?.handle ?? null;
+      if (!handle) continue;
+
+      let state = await queryDirPermission(handle);
+      if (state === "prompt" && requestPermission) {
+        try {
+          const granted = await ensureDirPermission(handle);
+          state = granted ? "granted" : "denied";
+        } catch {
+          // Browser may block requestPermission without an active user gesture.
+          state = "prompt";
+        }
+      }
+
+      if (state !== "granted") continue;
+
+      const files = await listFilesInDir(handle);
+      if (files) {
+        nextMap.set(handleId, files);
+      }
+    }
+
+    existingFilesByHandle = nextMap;
+  }
+
   async function handleDownload(file, matchedFilter, button, { confirmOverwrite = false } = {}) {
     button.disabled = true;
-    const originalLabel = button.textContent;
-    button.textContent = "…";
+    button.classList.add("is-loading");
+    const originalIcon = button.querySelector("svg");
+    const throbberIcon = createIcon("spinner");
+    if (originalIcon) {
+      originalIcon.replaceWith(throbberIcon);
+    }
     setStatus(`${confirmOverwrite ? "Updating" : "Downloading"} ${file.title}…`);
 
     try {
@@ -83,20 +142,32 @@ export function initDownloadTab(container, ctx) {
       });
 
       if (result.skipped) {
-        setStatus(`Skipped: ${result.filename}`);
+        setStatus(`Skipped: ${result.filename}`, "neutral");
       } else if (result.mode === "fs") {
-        const folderName =
-          ctx.getHandlesById().get(matchedFilter?.handleId)?.name || matchedFilter?.folderName || "folder";
-        setStatus(`Saved: ${result.filename} → ${folderName}`);
+        const filterLabel =
+          matchedFilter?.name ||
+          ctx.getHandlesById().get(matchedFilter?.handleId)?.name ||
+          matchedFilter?.folderName ||
+          "folder";
+        const fileEm = document.createElement("em");
+        fileEm.textContent = result.filename;
+        const folderEm = document.createElement("em");
+        folderEm.textContent = filterLabel;
+        setStatus(["Saved ", fileEm, " to ", folderEm], "success");
+        await scanExistingFiles(currentCourseId);
+        rerender();
       } else {
-        setStatus(`Downloaded: ${result.filename}`);
+        setStatus(`Downloaded: ${result.filename}`, "success");
       }
     } catch (err) {
       const message = err instanceof Error ? err.message : String(err);
-      setStatus(message, true);
+      setStatus(message, "error");
     } finally {
       button.disabled = false;
-      button.textContent = originalLabel;
+      button.classList.remove("is-loading");
+      if (originalIcon && throbberIcon.isConnected) {
+        throbberIcon.replaceWith(originalIcon);
+      }
     }
   }
 
@@ -112,19 +183,24 @@ export function initDownloadTab(container, ctx) {
       currentModules,
       ctx.getFilters(),
       ctx.getHandlesById(),
+      existingFilesByHandle,
       handleDownload
     );
   }
 
-  async function loadCourseFiles(courseId) {
+  async function loadCourseFiles(courseId, { requestPermission = false } = {}) {
     const loadId = ++activeLoadId;
     currentCourseId = courseId;
     currentModules = [];
+    existingFilesByHandle = new Map();
     listArea.textContent = "";
     setStatus("Loading files…");
 
     try {
-      const modules = await fetchCourseFileModules(courseId);
+      const [modules] = await Promise.all([
+        fetchCourseFileModules(courseId),
+        scanExistingFiles(courseId, { requestPermission })
+      ]);
       if (loadId !== activeLoadId) return;
 
       currentModules = modules;
@@ -134,12 +210,13 @@ export function initDownloadTab(container, ctx) {
       setStatus(
         totalFiles === 0
           ? "No file items found in this course's modules."
-          : `${totalFiles} file${totalFiles === 1 ? "" : "s"} in ${modules.length} module${modules.length === 1 ? "" : "s"}.`
+          : `${totalFiles} file${totalFiles === 1 ? "" : "s"} in ${modules.length} module${modules.length === 1 ? "" : "s"}.`,
+        totalFiles === 0 ? "neutral" : "success"
       );
     } catch (err) {
       if (loadId !== activeLoadId) return;
       const message = err instanceof Error ? err.message : String(err);
-      setStatus(message, true);
+      setStatus(message, "error");
     }
   }
 
@@ -147,7 +224,7 @@ export function initDownloadTab(container, ctx) {
     await ctx.refreshCourses();
     const selectedId = dropdown.getSelected();
     if (selectedId !== null) {
-      await loadCourseFiles(selectedId);
+      await loadCourseFiles(selectedId, { requestPermission: true });
     }
   });
 
@@ -157,10 +234,12 @@ export function initDownloadTab(container, ctx) {
       if (dropdown.getSelected() === null) {
         currentCourseId = null;
         currentModules = [];
+        existingFilesByHandle = new Map();
         listArea.textContent = "";
       }
     },
-    refreshFilterBadges() {
+    async refreshFilterBadges() {
+      await scanExistingFiles(currentCourseId);
       rerender();
     },
     setStatus,
@@ -168,11 +247,64 @@ export function initDownloadTab(container, ctx) {
   };
 }
 
+const SVG_NS = "http://www.w3.org/2000/svg";
+
+function createIcon(type) {
+  const svg = document.createElementNS(SVG_NS, "svg");
+  svg.setAttribute("viewBox", "0 0 16 16");
+  svg.setAttribute("fill", "none");
+  svg.setAttribute("stroke", "currentColor");
+  svg.setAttribute("stroke-width", "1.5");
+  svg.setAttribute("stroke-linecap", "round");
+  svg.setAttribute("stroke-linejoin", "round");
+  svg.setAttribute("aria-hidden", "true");
+
+  const paths = {
+    download: [
+      "M8 2.5v7.5",
+      "M4.75 7.25 8 10.5l3.25-3.25",
+      "M2.5 12.75h11"
+    ],
+    update: [
+      "M13 8a5 5 0 1 1-1.35-3.42",
+      "M13 2.5v2.75h-2.75"
+    ],
+    spinner: [
+      "M8 2a6 6 0 1 0 6 6"
+    ]
+  };
+
+  for (const d of paths[type] ?? []) {
+    const path = document.createElementNS(SVG_NS, "path");
+    path.setAttribute("d", d);
+    svg.append(path);
+  }
+
+  return svg;
+}
+
+function createActionButton(type, label, onClick) {
+  const btn = document.createElement("button");
+  btn.type = "button";
+  btn.className = "btn btn-sm";
+  btn.append(createIcon(type), label);
+  btn.addEventListener("click", () => onClick(btn));
+  return btn;
+}
+
 /**
- * Renders flat, non-accordion module sections with file names, optional destination folder
- * label (for organized files), Preview, Download, and Update (organized only) buttons.
+ * Renders flat, non-accordion module sections with clickable file titles (opening Canvas
+ * preview URL), optional filter name badge, and Update (when found on disk) or Download.
  */
-function renderModules(container, courseId, modules, filters, handlesById, onDownload) {
+function renderModules(
+  container,
+  courseId,
+  modules,
+  filters,
+  handlesById,
+  existingFilesByHandle,
+  onDownload
+) {
   container.textContent = "";
 
   for (const mod of modules) {
@@ -189,9 +321,13 @@ function renderModules(container, courseId, modules, filters, handlesById, onDow
 
     for (const file of mod.files) {
       const matched = matchFilter(courseId, file.title, filters, handlesById);
-      const folderName = matched
+      const baseDirName = matched
         ? handlesById.get(matched.handleId)?.name || matched.folderName || "Folder"
         : null;
+      const filterLabel = matched ? matched.name || baseDirName : null;
+
+      const dirFiles = matched ? existingFilesByHandle.get(matched.handleId) : null;
+      const existsOnDisk = Boolean(dirFiles && dirFiles.has(file.title));
 
       const row = document.createElement("li");
       row.className = "file-row";
@@ -199,53 +335,45 @@ function renderModules(container, courseId, modules, filters, handlesById, onDow
       const info = document.createElement("div");
       info.className = "file-info";
 
-      const name = document.createElement("span");
-      name.className = "file-name";
-      name.textContent = file.title;
-      name.title = file.title;
+      let name;
+      if (file.html_url) {
+        name = document.createElement("a");
+        name.className = "file-name file-link";
+        name.href = file.html_url;
+        name.target = "_blank";
+        name.rel = "noopener noreferrer";
+        name.textContent = file.title;
+        name.title = file.html_url;
+      } else {
+        name = document.createElement("span");
+        name.className = "file-name";
+        name.textContent = file.title;
+        name.title = file.title;
+      }
       info.append(name);
 
-      if (folderName) {
+      if (filterLabel) {
         const dest = document.createElement("span");
         dest.className = "file-dest";
-        dest.textContent = folderName;
-        dest.title = `Organized to ${folderName}`;
+        dest.textContent = filterLabel;
+        dest.title = baseDirName ? `Folder: ${baseDirName}` : filterLabel;
         info.append(dest);
       }
 
       const actions = document.createElement("div");
       actions.className = "file-actions";
 
-      if (file.html_url) {
-        const previewBtn = document.createElement("button");
-        previewBtn.type = "button";
-        previewBtn.className = "btn btn-sm";
-        previewBtn.textContent = "Preview";
-        previewBtn.addEventListener("click", () => {
-          chrome.tabs.create({ url: file.html_url });
-        });
-        actions.append(previewBtn);
-      }
-
       if (file.url) {
-        const downloadBtn = document.createElement("button");
-        downloadBtn.type = "button";
-        downloadBtn.className = "btn btn-sm";
-        downloadBtn.textContent = "Download";
-        downloadBtn.addEventListener("click", () => {
-          onDownload(file, matched, downloadBtn, { confirmOverwrite: false });
-        });
-        actions.append(downloadBtn);
-
-        if (matched) {
-          const updateBtn = document.createElement("button");
-          updateBtn.type = "button";
-          updateBtn.className = "btn btn-sm";
-          updateBtn.textContent = "Update";
-          updateBtn.addEventListener("click", () => {
-            onDownload(file, matched, updateBtn, { confirmOverwrite: true });
+        if (matched && existsOnDisk) {
+          const updateBtn = createActionButton("update", "Update", (btn) => {
+            onDownload(file, matched, btn, { confirmOverwrite: true });
           });
           actions.append(updateBtn);
+        } else {
+          const downloadBtn = createActionButton("download", "Download", (btn) => {
+            onDownload(file, matched, btn, { confirmOverwrite: false });
+          });
+          actions.append(downloadBtn);
         }
       }
 
