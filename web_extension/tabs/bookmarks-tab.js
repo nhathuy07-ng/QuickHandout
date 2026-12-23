@@ -70,6 +70,9 @@ export function initBookmarksTab(container, ctx) {
   const listArea = document.createElement("div");
   listArea.className = "file-list";
 
+  const counterLine = document.createElement("div");
+  counterLine.className = "list-counter";
+
   const footer = document.createElement("div");
   footer.className = "panel-footer";
 
@@ -91,7 +94,7 @@ export function initBookmarksTab(container, ctx) {
   footer.append(exportBtn, importBtn, importInput);
   container.append(actionRow);
   const statusBar = createStatusBar(container);
-  container.append(searchInput, listArea, footer);
+  container.append(searchInput, listArea, counterLine, footer);
 
   let bookmarks = [];
 
@@ -113,6 +116,7 @@ export function initBookmarksTab(container, ctx) {
       empty.className = "preview-empty";
       empty.textContent = "No bookmarks saved.";
       listArea.append(empty);
+      counterLine.textContent = "0 bookmarks";
       return;
     }
 
@@ -120,17 +124,17 @@ export function initBookmarksTab(container, ctx) {
     const q = searchInput.value.trim().toLowerCase();
     const visible = q
       ? bookmarks.filter((bm) => {
-          const groupKey =
-            bm.isCourseSpecific && typeof bm.courseId === "number"
-              ? String(bm.courseId)
-              : "general";
-          const groupLabel = formatGroupLabel(groupKey, courses).toLowerCase();
-          return (
-            (bm.title ?? "").toLowerCase().includes(q) ||
-            (bm.url ?? "").toLowerCase().includes(q) ||
-            groupLabel.includes(q)
-          );
-        })
+        const groupKey =
+          bm.isCourseSpecific && typeof bm.courseId === "number"
+            ? String(bm.courseId)
+            : "general";
+        const groupLabel = formatGroupLabel(groupKey, courses).toLowerCase();
+        return (
+          (bm.title ?? "").toLowerCase().includes(q) ||
+          (bm.url ?? "").toLowerCase().includes(q) ||
+          groupLabel.includes(q)
+        );
+      })
       : bookmarks;
 
     if (visible.length === 0) {
@@ -138,6 +142,7 @@ export function initBookmarksTab(container, ctx) {
       empty.className = "preview-empty";
       empty.textContent = "No matching bookmarks.";
       listArea.append(empty);
+      counterLine.textContent = `0 of ${bookmarks.length} bookmark${bookmarks.length === 1 ? "" : "s"}`;
       return;
     }
 
@@ -153,6 +158,9 @@ export function initBookmarksTab(container, ctx) {
       }
       groups.get(key).push(bookmark);
     }
+
+    const groupCount = groups.size;
+    counterLine.textContent = `${visible.length} bookmark${visible.length === 1 ? "" : "s"} (${groupCount} group${groupCount === 1 ? "" : "s"})`;
 
     const sortedKeys = [...groups.keys()].sort((a, b) => {
       if (a === "general") return 1;

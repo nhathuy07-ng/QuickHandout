@@ -49,6 +49,9 @@ export function createOrganizeListView(container, ctx) {
   const existingList = document.createElement("ul");
   existingList.className = "filters-list";
 
+  const counterLine = document.createElement("div");
+  counterLine.className = "list-counter";
+
   const footer = document.createElement("div");
   footer.className = "panel-footer";
 
@@ -68,7 +71,7 @@ export function createOrganizeListView(container, ctx) {
   importInput.hidden = true;
 
   footer.append(exportBtn, importBtn, importInput);
-  container.append(headerRow, searchInput, existingList, footer);
+  container.append(headerRow, searchInput, existingList, counterLine, footer);
 
   function renderFilters() {
     existingList.textContent = "";
@@ -79,15 +82,15 @@ export function createOrganizeListView(container, ctx) {
 
     const filters = q
       ? allFilters.filter((filter) => {
-          const courseName = formatCourseName(filter.courseId, courses).toLowerCase();
-          const typeLabel = (FILTER_TYPE_LABELS[filter.filterType] ?? filter.filterType).toLowerCase();
-          return (
-            filter.name.toLowerCase().includes(q) ||
-            courseName.includes(q) ||
-            typeLabel.includes(q) ||
-            filter.filterValue.toLowerCase().includes(q)
-          );
-        })
+        const courseName = formatCourseName(filter.courseId, courses).toLowerCase();
+        const typeLabel = (FILTER_TYPE_LABELS[filter.filterType] ?? filter.filterType).toLowerCase();
+        return (
+          filter.name.toLowerCase().includes(q) ||
+          courseName.includes(q) ||
+          typeLabel.includes(q) ||
+          filter.filterValue.toLowerCase().includes(q)
+        );
+      })
       : allFilters;
 
     if (filters.length === 0) {
@@ -95,8 +98,15 @@ export function createOrganizeListView(container, ctx) {
       empty.className = "preview-empty";
       empty.textContent = allFilters.length === 0 ? "No filters saved." : "No matching filters.";
       existingList.append(empty);
+      counterLine.textContent = q
+        ? `0 of ${allFilters.length} filter${allFilters.length === 1 ? "" : "s"}`
+        : "0 filters";
       return;
     }
+
+    counterLine.textContent = q
+      ? `${filters.length} of ${allFilters.length} filter${allFilters.length === 1 ? "" : "s"}`
+      : `${allFilters.length} filter${allFilters.length === 1 ? "" : "s"}`;
 
     for (const filter of filters) {
       const li = document.createElement("li");

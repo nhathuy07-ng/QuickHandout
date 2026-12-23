@@ -679,3 +679,11 @@ main>[role="tabpanel"] {
   width: 100%;
   margin: 6px 0 8px;
 }
+
+.list-counter {
+  flex-shrink: 0;
+  margin-top: 6px;
+  font-style: italic;
+  font-size: 12px;
+  color: var(--muted);
+}

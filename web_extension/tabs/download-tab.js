@@ -48,9 +48,13 @@ export function initDownloadTab(container, ctx) {
   const listArea = document.createElement("div");
   listArea.className = "file-list";
 
+  const counterLine = document.createElement("div");
+  counterLine.className = "list-counter";
+  counterLine.hidden = true;
+
   container.append(toolbar);
   const statusBar = createStatusBar(container);
-  container.append(searchInput, listArea);
+  container.append(searchInput, listArea, counterLine);
 
   let activeLoadId = 0;
   let currentCourseId = null;
@@ -66,6 +70,10 @@ export function initDownloadTab(container, ctx) {
 
   function setStatus(content, tone = "neutral", options) {
     statusBar.set(content, tone, options);
+  }
+
+  function clearStatus() {
+    statusBar.clear();
   }
 
   function setLoading(loading) {
@@ -130,7 +138,8 @@ export function initDownloadTab(container, ctx) {
       originalIcon.replaceWith(throbberIcon);
     }
     setStatus(`${confirmOverwrite ? "Updating" : "Downloading"} ${file.title}…`, "neutral", {
-      autoClearMs: 0
+      autoClearMs: 0,
+      dismissible: false
     });
 
     try {
@@ -187,18 +196,25 @@ export function initDownloadTab(container, ctx) {
   function rerender() {
     if (currentCourseId === null) {
       listArea.textContent = "";
+      counterLine.hidden = true;
       return;
     }
 
+    const filteredModules = getFilteredModules();
     renderModules(
       listArea,
       currentCourseId,
-      getFilteredModules(),
+      filteredModules,
       ctx.getFilters(),
       ctx.getHandlesById(),
       existingFilesByHandle,
       handleDownload
     );
+
+    const totalFiles = filteredModules.reduce((sum, mod) => sum + mod.files.length, 0);
+    const modCount = filteredModules.length;
+    counterLine.textContent = `${totalFiles} file${totalFiles === 1 ? "" : "s"} (${modCount} module${modCount === 1 ? "" : "s"})`;
+    counterLine.hidden = false;
   }
 
   searchInput.addEventListener("input", rerender);
@@ -211,7 +227,8 @@ export function initDownloadTab(container, ctx) {
     searchInput.value = "";
     searchInput.hidden = false;
     listArea.textContent = "";
-    setStatus("Loading files…", "neutral", { autoClearMs: 0 });
+    counterLine.hidden = true;
+    setStatus("Loading files…", "neutral", { autoClearMs: 0, dismissible: false });
 
     try {
       const [modules] = await Promise.all([
@@ -222,14 +239,7 @@ export function initDownloadTab(container, ctx) {
 
       currentModules = modules;
       rerender();
-
-      const totalFiles = modules.reduce((sum, mod) => sum + mod.files.length, 0);
-      setStatus(
-        totalFiles === 0
-          ? "No file items found in this course's modules."
-          : `${totalFiles} file${totalFiles === 1 ? "" : "s"} in ${modules.length} module${modules.length === 1 ? "" : "s"}.`,
-        totalFiles === 0 ? "neutral" : "success"
-      );
+      clearStatus();
     } catch (err) {
       if (loadId !== activeLoadId) return;
       const message = err instanceof Error ? err.message : String(err);
@@ -255,6 +265,7 @@ export function initDownloadTab(container, ctx) {
         searchInput.value = "";
         searchInput.hidden = true;
         listArea.textContent = "";
+        counterLine.hidden = true;
       }
     },
     async selectCourse(courseId, { requestPermission = false } = {}) {
@@ -266,6 +277,7 @@ export function initDownloadTab(container, ctx) {
       rerender();
     },
     setStatus,
+    clearStatus,
     setLoading
   };
 }

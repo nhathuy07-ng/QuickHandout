@@ -11,7 +11,7 @@ const DEFAULT_CLEAR_MS = {
  * @param {HTMLElement} parent
  * @returns {{
  *   el: HTMLElement,
- *   set: (content: string | Node[], tone?: "neutral" | "success" | "error", options?: { autoClearMs?: number }) => void,
+ *   set: (content: string | Node[], tone?: "neutral" | "success" | "error", options?: { autoClearMs?: number, dismissible?: boolean }) => void,
  *   clear: () => void
  * }}
  */
@@ -73,12 +73,16 @@ export function createStatusBar(parent) {
 
     bar.classList.toggle("is-error", tone === "error");
     bar.classList.toggle("is-success", tone === "success");
+    const dismissible = options.dismissible !== false;
+    closeBtn.hidden = !dismissible;
     bar.hidden = false;
 
     const delay =
       typeof options.autoClearMs === "number"
         ? options.autoClearMs
-        : DEFAULT_CLEAR_MS[tone] ?? 4000;
+        : dismissible
+      ? DEFAULT_CLEAR_MS[tone] ?? 4000
+      : 0;
 
     if (delay > 0) {
       timerId = setTimeout(clear, delay);

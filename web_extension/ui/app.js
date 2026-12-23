@@ -81,19 +81,14 @@ async function loadFiltersAndHandles({ probeMissing = false } = {}) {
 
 async function refreshCourses() {
   downloadTab.setLoading(true);
-  downloadTab.setStatus("Loading courses…");
+  downloadTab.setStatus("Loading courses…", "neutral", { autoClearMs: 0, dismissible: false });
 
   try {
     courses = await fetchActiveCourses();
     downloadTab.refreshCoursesUI(courses);
     organizeTab.refresh();
     bookmarksTab.refresh();
-    downloadTab.setStatus(
-      courses.length === 0
-        ? "No active courses found."
-        : `${courses.length} active course${courses.length === 1 ? "" : "s"} loaded.`,
-      courses.length === 0 ? "neutral" : "success"
-    );
+    downloadTab.clearStatus();
   } catch (err) {
     const message = err instanceof Error ? err.message : String(err);
     downloadTab.setStatus(message, "error");
