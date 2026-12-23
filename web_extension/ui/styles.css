@@ -268,3 +268,210 @@ main {
   padding: 3px 8px;
   font-size: 12px;
 }
+
+.btn-primary {
+  background: var(--fg);
+  color: var(--bg);
+  border-color: var(--fg);
+}
+
+.btn-primary:hover:not(:disabled) {
+  opacity: 0.85;
+  background: var(--fg);
+}
+
+.file-info {
+  min-width: 0;
+  display: flex;
+  flex-direction: column;
+}
+
+.file-dest {
+  font-size: 11px;
+  color: var(--muted);
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+/* Organize tab */
+.section-heading {
+  margin: 12px 0 6px;
+  padding-bottom: 4px;
+  font-size: 12px;
+  font-weight: 600;
+  color: var(--muted);
+  border-bottom: 1px solid var(--border);
+}
+
+.filter-form {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+}
+
+.form-row {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+
+.input {
+  padding: 6px 8px;
+  border: 1px solid var(--border);
+  background: var(--bg);
+  color: var(--fg);
+  font: inherit;
+}
+
+.input-grow {
+  flex: 1;
+  min-width: 0;
+}
+
+.muted-label {
+  flex: 1;
+  min-width: 0;
+  color: var(--muted);
+  font-size: 12px;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.form-error {
+  color: var(--error);
+  font-size: 12px;
+}
+
+.preview-list {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+  max-height: 150px;
+  overflow-y: auto;
+  border: 1px solid var(--border);
+}
+
+.preview-item {
+  padding: 4px 8px;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  color: var(--muted);
+}
+
+.preview-item.is-match {
+  color: var(--fg);
+  background: var(--surface);
+  font-weight: 600;
+}
+
+.preview-empty {
+  padding: 6px 8px;
+  color: var(--muted);
+}
+
+.preview-empty.is-error {
+  color: var(--error);
+}
+
+.filters-list {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+  height: 180px;
+  overflow-y: auto;
+  border: 1px solid var(--border);
+}
+
+.filter-item {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  padding: 6px 8px;
+  border-bottom: 1px solid var(--border);
+}
+
+.filter-item:last-child {
+  border-bottom: none;
+}
+
+.filter-item-info {
+  min-width: 0;
+  display: flex;
+  flex-direction: column;
+}
+
+.filter-item-course {
+  font-weight: 600;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.filter-item-rule {
+  font-size: 12px;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.filter-item-folder {
+  font-size: 11px;
+  color: var(--muted);
+}
+
+.filter-item-folder.is-incomplete {
+  color: var(--error);
+}
+
+.review-area {
+  margin-bottom: 12px;
+  padding: 8px;
+  background: var(--surface);
+  border: 1px solid var(--border);
+}
+
+.review-area .section-heading {
+  margin-top: 0;
+}
+
+.review-list {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+  max-height: 180px;
+  overflow-y: auto;
+}
+
+.review-item {
+  padding: 6px 0;
+  border-bottom: 1px solid var(--border);
+}
+
+.review-item:last-child {
+  border-bottom: none;
+}
+
+.review-controls {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+  margin-top: 6px;
+}
+
+.review-footer {
+  display: flex;
+  gap: 8px;
+  margin-top: 8px;
+}
+
+.panel-footer {
+  display: flex;
+  gap: 8px;
+  margin-top: 12px;
+  padding-top: 8px;
+  border-top: 1px solid var(--border);
+}
