@@ -116,3 +116,58 @@ export async function fetchActiveCourses() {
     .sort((a, b) => a.name.localeCompare(b.name));
 }
 
+/**
+ * Fetches all modules and their File items for a course, preserving API module order.
+ * Calls GET /api/v1/courses/:courseId/modules?include[]=items&include[]=content_details&per_page=100.
+ * Follows `module.items_url` if a module's items were truncated.
+ * Filters items strictly to `item.type === "File"`.
+ *
+ * @param {number} courseId
+ * @returns {Promise<Array<{ id: number, name: string, files: Array<{ id: number, title: string, url: string, html_url: string, content_id: number }> }>>}
+ */
+export async function fetchCourseFileModules(courseId) {
+  const tab = await getCanvasTab();
+  const rawModules = await fetchCanvasPaginated(
+    tab.id,
+    `/api/v1/courses/${encodeURIComponent(courseId)}/modules?include[]=items&include[]=content_details&per_page=100`
+  );
+
+  const result = [];
+
+  for (const mod of rawModules) {
+    if (!mod || typeof mod.id !== "number") continue;
+
+    let items = Array.isArray(mod.items) ? mod.items : null;
+    const isTruncated =
+      !items ||
+      (typeof mod.items_count === "number" && items.length < mod.items_count);
+
+    if (isTruncated && typeof mod.items_url === "string" && mod.items_url) {
+      const itemsUrl = new URL(mod.items_url);
+      itemsUrl.searchParams.set("include[]", "content_details");
+      itemsUrl.searchParams.set("per_page", "100");
+      items = await fetchCanvasPaginated(tab.id, itemsUrl.pathname + itemsUrl.search);
+    }
+
+    const files = (items ?? [])
+      .filter((item) => item && item.type === "File")
+      .map((item) => ({
+        id: item.id,
+        title: typeof item.title === "string" ? item.title : `Untitled File #${item.content_id ?? item.id}`,
+        url: typeof item.url === "string" ? item.url : "",
+        html_url: typeof item.html_url === "string" ? item.html_url : "",
+        content_id: item.content_id
+      }));
+
+    if (files.length > 0) {
+      result.push({
+        id: mod.id,
+        name: typeof mod.name === "string" ? mod.name : `Untitled Module #${mod.id}`,
+        files
+      });
+    }
+  }
+
+  return result;
+}
+

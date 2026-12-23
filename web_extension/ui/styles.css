@@ -209,3 +209,62 @@ main {
   padding: 8px 10px;
   color: var(--muted);
 }
+
+/* Module sections & file list (flat, non-accordion) */
+.file-list {
+  margin-top: 8px;
+}
+
+.module-section {
+  margin-top: 14px;
+}
+
+.module-section:first-child {
+  margin-top: 4px;
+}
+
+.module-heading {
+  margin: 0 0 6px;
+  padding-bottom: 4px;
+  font-size: 12px;
+  font-weight: 600;
+  color: var(--muted);
+  border-bottom: 1px solid var(--border);
+}
+
+.module-files {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+}
+
+.file-row {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  padding: 5px 0;
+}
+
+.file-row:hover {
+  background: var(--surface);
+}
+
+.file-name {
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.file-actions {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  flex-shrink: 0;
+}
+
+.btn-sm {
+  padding: 3px 8px;
+  font-size: 12px;
+}
