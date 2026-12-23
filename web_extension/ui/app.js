@@ -85,11 +85,12 @@ async function refreshCourses() {
     downloadTab.setStatus(
       courses.length === 0
         ? "No active courses found."
-        : `${courses.length} active course${courses.length === 1 ? "" : "s"} loaded.`
+        : `${courses.length} active course${courses.length === 1 ? "" : "s"} loaded.`,
+      courses.length === 0 ? "neutral" : "success"
     );
   } catch (err) {
     const message = err instanceof Error ? err.message : String(err);
-    downloadTab.setStatus(message, true);
+    downloadTab.setStatus(message, "error");
   } finally {
     downloadTab.setLoading(false);
   }
