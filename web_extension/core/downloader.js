@@ -1,6 +1,45 @@
 import { fetchFileMetadata } from "./canvas-api.js";
 import { ensureDirPermission, fileExistsInDir, writeBlobToDir } from "./fs.js";
 
+function getFileExtension(name) {
+  if (typeof name !== "string") return "";
+  const base = name.split(/[/\\]/).pop() ?? "";
+  const dotIdx = base.lastIndexOf(".");
+  if (dotIdx <= 0 || dotIdx === base.length - 1) return "";
+  const ext = base.slice(dotIdx).toLowerCase();
+  return /^\.[a-z0-9]{1,12}$/.test(ext) ? ext : "";
+}
+
+function getFilenameFromDisposition(header) {
+  if (typeof header !== "string") return "";
+  const utf8Match = header.match(/filename\*\s*=\s*UTF-8''([^;]+)/i);
+  if (utf8Match) {
+    try {
+      return decodeURIComponent(utf8Match[1].trim());
+    } catch {
+      return "";
+    }
+  }
+  const plainMatch = header.match(/filename\s*=\s*(?:"([^"]+)"|([^;\s]+))/i);
+  return (plainMatch?.[1] ?? plainMatch?.[2] ?? "").trim();
+}
+
+/**
+ * Ensures `filename` ends with the extension from `sourceName` (e.g. Canvas
+ * `display_name` or `Content-Disposition` filename). Appends rather than
+ * stripping dots so titles like "Ch. 3" or "v2.1" stay intact.
+ *
+ * @param {string} filename
+ * @param {string} sourceName
+ * @returns {string}
+ */
+export function ensureFileExtension(filename, sourceName) {
+  const sourceExt = getFileExtension(sourceName);
+  if (!sourceExt) return filename;
+  if (filename.toLowerCase().endsWith(sourceExt)) return filename;
+  return `${filename}${sourceExt}`;
+}
+
 /**
  * Downloads a course file.
  * - Fetches metadata (`url`, `display_name`, `content_type`) from `fileItem.url`.
@@ -22,7 +61,8 @@ export async function downloadCourseFile(fileItem, matchedFilter = null, options
   }
 
   const meta = await fetchFileMetadata(fileItem.url);
-  const filename = meta.display_name || fileItem.title || "download";
+  const baseName = fileItem.title || "download";
+  let filename = ensureFileExtension(baseName, meta.display_name);
 
   const handleRecord =
     matchedFilter?.handleId && options.handlesById
@@ -62,6 +102,11 @@ export async function downloadCourseFile(fileItem, matchedFilter = null, options
   const res = await fetch(meta.url, { method: "GET" });
   if (!res.ok) {
     throw new Error(`Failed to download file bytes (HTTP ${res.status}).`);
+  }
+
+  if (!getFileExtension(meta.display_name)) {
+    const dispName = getFilenameFromDisposition(res.headers.get("Content-Disposition"));
+    filename = ensureFileExtension(baseName, dispName);
   }
 
   const blob = await res.blob();
