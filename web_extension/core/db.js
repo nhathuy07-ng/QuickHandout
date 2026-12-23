@@ -1,5 +1,5 @@
 const DB_NAME = "canvas_file_organizer";
-const DB_VERSION = 1;
+const DB_VERSION = 2;
 
 const STORES = [
   { name: "filters", keyPath: "id" },
@@ -19,12 +19,30 @@ export function openDb() {
   dbPromise = new Promise((resolve, reject) => {
     const req = indexedDB.open(DB_NAME, DB_VERSION);
 
-    req.onupgradeneeded = () => {
+    req.onupgradeneeded = (event) => {
       const db = req.result;
+      const tx = req.transaction;
       for (const store of STORES) {
         if (!db.objectStoreNames.contains(store.name)) {
           db.createObjectStore(store.name, { keyPath: store.keyPath });
         }
+      }
+
+      if (event.oldVersion < 2 && db.objectStoreNames.contains("filters") && tx) {
+        const filtersStore = tx.objectStore("filters");
+        const cursorReq = filtersStore.openCursor();
+        let idx = 1;
+        cursorReq.onsuccess = () => {
+          const cursor = cursorReq.result;
+          if (!cursor) return;
+          const rec = cursor.value;
+          if (typeof rec.name !== "string" || rec.name.trim().length === 0) {
+            rec.name = (typeof rec.folderName === "string" && rec.folderName.trim()) || `Filter ${idx}`;
+            cursor.update(rec);
+          }
+          idx++;
+          cursor.continue();
+        };
       }
     };
 
