@@ -402,11 +402,11 @@ main>[role="tabpanel"] {
   gap: 8px;
 }
 
-.filter-form > :not(.preview-section) {
+.filter-form> :not(.preview-section) {
   flex-shrink: 0;
 }
 
-.filter-form > .section-heading {
+.filter-form>.section-heading {
   margin-top: 0;
 }
 
@@ -417,7 +417,7 @@ main>[role="tabpanel"] {
   flex-direction: column;
 }
 
-.preview-section > .section-heading {
+.preview-section>.section-heading {
   flex-shrink: 0;
   margin-top: 4px;
 }
@@ -563,7 +563,7 @@ main>[role="tabpanel"] {
 }
 
 .review-item {
-  padding: 6px 0;
+  padding: 6px;
   border-bottom: 1px solid var(--border);
 }
 
@@ -616,4 +616,40 @@ main>[role="tabpanel"] {
 
 .editor-actions>.btn {
   flex: 1;
+}
+
+.import-heading {
+  flex-shrink: 0;
+  margin-top: 0;
+}
+
+.import-note {
+  flex-shrink: 0;
+  margin-bottom: 8px;
+  padding: 8px;
+  background: var(--surface);
+  color: var(--muted);
+  font-size: 12px;
+}
+
+.import-mode-box {
+  flex-shrink: 0;
+  display: flex;
+  gap: 16px;
+  margin: 0 0 8px;
+  padding: 6px 8px;
+  border: 1px solid var(--border);
+}
+
+.import-mode-option {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  cursor: pointer;
+}
+
+.list-search {
+  flex-shrink: 0;
+  width: 100%;
+  margin: 6px 0 8px;
 }
