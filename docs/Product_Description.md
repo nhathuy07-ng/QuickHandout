@@ -1,5 +1,9 @@
 # Course file downloader and organizer for Canvas
 
+---
+
+# Iteration 1
+
 ## Working form & constraints
 - A web extension. For simplicity, limits support to Chromium-based browsers first.
 - Code should be executed in the same context as the host website (e.g akin to running fetch() commands in DevTools) so that the request fires off as if they're being issued by the main webpage, removing authentication-related issues, and only requests permission to send requests and interact with `*.instructure.com`.
@@ -52,3 +56,10 @@
 - Bookmarks can be exported in full.
 -  Courses shall be ref'd by ID, not by name for both configuration and bookmark. should course names be necessary, fetch course names from the Canvas API. unmappable course IDs shall be rendered as `Unknown course #<id>`
 - [Open question] Look into options to check if a directory exists, and maintain compat across Linux home dir, Windows home dir and macOS home dir.
+
+---
+
+# Iteration 2
+
+## Added feature
+

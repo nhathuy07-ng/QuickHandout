@@ -1,8 +1,8 @@
 {
   "manifest_version": 3,
-  "name": "indev",
+  "name": "Coursefetch",
   "version": "0.1.0",
-  "description": "List, download, organize Canvas course files by regex rules, and save course bookmarks using Canvas APIs.",
+  "description": "Download, organize, and bookmark course files for Canvas LMS.",
   "permissions": [
     "tabs",
     "scripting",
@@ -13,7 +13,7 @@
     "https://*.instructure.com/*"
   ],
   "action": {
-    "default_title": "Open File Organizer"
+    "default_title": "Open Coursefetch"
   },
   "background": {
     "service_worker": "background/service-worker.js",
