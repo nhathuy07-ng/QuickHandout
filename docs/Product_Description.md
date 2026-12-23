@@ -57,9 +57,3 @@
 -  Courses shall be ref'd by ID, not by name for both configuration and bookmark. should course names be necessary, fetch course names from the Canvas API. unmappable course IDs shall be rendered as `Unknown course #<id>`
 - [Open question] Look into options to check if a directory exists, and maintain compat across Linux home dir, Windows home dir and macOS home dir.
 
----
-
-# Iteration 2
-
-## Added feature
-
