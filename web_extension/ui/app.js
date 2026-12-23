@@ -1,5 +1,9 @@
 import { fetchActiveCourses } from "../core/canvas-api.js";
+import { getAll } from "../core/db.js";
+import { isFilterComplete } from "../core/filter-matcher.js";
+import { probeDirExists } from "../core/fs.js";
 import { initDownloadTab } from "../tabs/download-tab.js";
+import { initOrganizeTab } from "../tabs/organize-tab.js";
 
 const tabButtons = document.querySelectorAll('.tab-bar button[role="tab"]');
 const panels = {
@@ -9,6 +13,8 @@ const panels = {
 };
 
 let courses = [];
+let filters = [];
+let handlesById = new Map();
 
 function switchTab(tabName) {
   for (const btn of tabButtons) {
@@ -25,8 +31,48 @@ for (const btn of tabButtons) {
 
 const downloadTab = initDownloadTab(panels.download, {
   getCourses: () => courses,
-  refreshCourses
+  refreshCourses,
+  getFilters: () => filters,
+  getHandlesById: () => handlesById
 });
+
+const organizeTab = initOrganizeTab(panels.organize, {
+  getCourses: () => courses,
+  getFilters: () => filters,
+  getHandlesById: () => handlesById,
+  onFiltersChanged: loadFiltersAndHandles
+});
+
+async function loadFiltersAndHandles({ probeMissing = false } = {}) {
+  const [loadedFilters, loadedHandles] = await Promise.all([
+    getAll("filters"),
+    getAll("dirHandles")
+  ]);
+
+  filters = loadedFilters;
+  handlesById = new Map(loadedHandles.map((rec) => [rec.id, rec]));
+
+  organizeTab.refresh();
+  downloadTab.refreshFilterBadges();
+
+  if (probeMissing) {
+    const missing = [];
+    for (const filter of filters) {
+      if (!isFilterComplete(filter, handlesById)) {
+        missing.push(filter);
+        continue;
+      }
+      const handle = handlesById.get(filter.handleId)?.handle ?? null;
+      const exists = await probeDirExists(handle);
+      if (!exists) {
+        missing.push(filter);
+      }
+    }
+    if (missing.length > 0) {
+      organizeTab.showMissingDirReview(missing);
+    }
+  }
+}
 
 async function refreshCourses() {
   downloadTab.setLoading(true);
@@ -35,6 +81,7 @@ async function refreshCourses() {
   try {
     courses = await fetchActiveCourses();
     downloadTab.refreshCoursesUI(courses);
+    organizeTab.refresh();
     downloadTab.setStatus(
       courses.length === 0
         ? "No active courses found."
@@ -48,4 +95,5 @@ async function refreshCourses() {
   }
 }
 
-refreshCourses();
+await loadFiltersAndHandles({ probeMissing: true });
+await refreshCourses();
