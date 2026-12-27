@@ -746,3 +746,28 @@ main > [role="tabpanel"] {
   cursor: pointer;
 }
 
+/* Missing-folder resolver modal popup */
+.modal-popup {
+  padding: 0;
+  border: 1px solid var(--border);
+  background: var(--bg);
+  color: var(--fg);
+  width: min(540px, calc(100vw - 32px));
+  max-height: min(560px, calc(100vh - 48px));
+}
+
+.modal-popup[open] {
+  display: flex;
+  flex-direction: column;
+  padding: 14px;
+}
+
+.modal-popup::backdrop {
+  background: rgba(0, 0, 0, 0.45);
+}
+
+.modal-popup .filters-list {
+  max-height: 320px;
+}
+
+

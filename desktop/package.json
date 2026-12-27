@@ -5,6 +5,7 @@
   "main": "main/main.js",
   "scripts": {
     "start": "electron .",
+    "test": "node --no-warnings=MODULE_TYPELESS_PACKAGE_JSON --test test/*.test.js",
     "build": "electron-builder --linux AppImage"
   },
   "build": {

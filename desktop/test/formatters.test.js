@@ -1,0 +1,25 @@
+const assert = require("node:assert/strict");
+const test = require("node:test");
+
+test("formatters format errors and pluralized list counters", async () => {
+  const {
+    formatFileListCounter,
+    formatRuleListCounter,
+    getErrorMessage,
+    pluralize
+  } = await import("../renderer/core/formatters.js");
+
+  assert.equal(getErrorMessage(new Error("Network down")), "Network down");
+  assert.equal(getErrorMessage("Bad input"), "Bad input");
+  assert.equal(getErrorMessage(null, "Fallback"), "Fallback");
+
+  assert.equal(pluralize(1, "file"), "1 file");
+  assert.equal(pluralize(3, "file"), "3 files");
+
+  assert.equal(formatFileListCounter(1, 1), "1 file (1 module)");
+  assert.equal(formatFileListCounter(5, 2), "5 files (2 modules)");
+
+  assert.equal(formatRuleListCounter(0, 0, false), "0 rules");
+  assert.equal(formatRuleListCounter(1, 1, false), "1 rule");
+  assert.equal(formatRuleListCounter(2, 5, true), "2 of 5 rules");
+});

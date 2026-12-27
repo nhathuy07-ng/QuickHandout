@@ -1,0 +1,73 @@
+const SVG_NS = "http://www.w3.org/2000/svg";
+
+const ICON_PATHS = {
+  download: ["M8 2.5v7.5", "M4.75 7.25 8 10.5l3.25-3.25", "M2.5 12.75h11"],
+  update: ["M13 8a5 5 0 1 1-1.35-3.42", "M13 2.5v2.75h-2.75"],
+  spinner: ["M8 2a6 6 0 1 0 6 6"]
+};
+
+export function renderSvgIconPaths(svgEl, iconName) {
+  if (!svgEl) return;
+  svgEl.textContent = "";
+  for (const d of ICON_PATHS[iconName] ?? []) {
+    const pathEl = document.createElementNS(SVG_NS, "path");
+    pathEl.setAttribute("d", d);
+    svgEl.append(pathEl);
+  }
+}
+
+export function buildIconButton(iconName, label, onClick) {
+  const btn = document.createElement("button");
+  btn.type = "button";
+  btn.className = "btn btn-sm";
+  btn.dataset.icon = iconName;
+
+  const svg = document.createElementNS(SVG_NS, "svg");
+  svg.setAttribute("viewBox", "0 0 16 16");
+  svg.setAttribute("fill", "none");
+  svg.setAttribute("stroke", "currentColor");
+  svg.setAttribute("stroke-width", "1.5");
+  svg.setAttribute("stroke-linecap", "round");
+  svg.setAttribute("stroke-linejoin", "round");
+  svg.setAttribute("aria-hidden", "true");
+  renderSvgIconPaths(svg, iconName);
+
+  btn.append(svg, label);
+  btn.addEventListener("click", () => onClick(btn));
+  return btn;
+}
+
+export function setButtonLoading(btn, isLoading) {
+  if (!btn) return;
+  const busy = Boolean(isLoading);
+  btn.disabled = busy;
+  btn.classList.toggle("is-loading", busy);
+  const svg = btn.querySelector("svg");
+  const iconName = busy ? "spinner" : btn.dataset.icon;
+  renderSvgIconPaths(svg, iconName);
+}
+
+export function buildEmptyStateBox(message, { large = true } = {}) {
+  const box = document.createElement("div");
+  box.className = large ? "empty-state empty-state-lg" : "empty-state";
+  box.textContent = message;
+  return box;
+}
+
+export function downloadJsonBlob(filename, data) {
+  const blob = new Blob([JSON.stringify(data, null, 2)], {
+    type: "application/json"
+  });
+  const url = URL.createObjectURL(blob);
+  const anchor = document.createElement("a");
+  anchor.href = url;
+  anchor.download = filename;
+  anchor.click();
+  setTimeout(() => URL.revokeObjectURL(url), 5000);
+}
+
+export function isEditableElement(el) {
+  if (!el || !(el instanceof HTMLElement)) return false;
+  if (el.isContentEditable) return true;
+  return el.tagName === "INPUT" || el.tagName === "TEXTAREA" || el.tagName === "SELECT";
+}

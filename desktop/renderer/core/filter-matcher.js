@@ -72,16 +72,3 @@ export function matchRule(courseId, filename, rules) {
   }
   return winner;
 }
-
-export function deduplicateRuleName(rawName, usedNames) {
-  const base = rawName.trim();
-  let candidate = base;
-  let counter = 2;
-  while (usedNames.has(candidate.toLowerCase())) {
-    candidate = `${base} (${counter})`;
-    counter++;
-  }
-  usedNames.add(candidate.toLowerCase());
-  return candidate;
-}
-
