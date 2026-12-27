@@ -21,6 +21,7 @@ contextBridge.exposeInMainWorld("qh", {
     downloadToDir: (payload) => ipcRenderer.invoke("fs:downloadToDir", payload),
     downloadDefault: (payload) => ipcRenderer.invoke("fs:downloadDefault", payload),
     openFile: (filePath) => ipcRenderer.invoke("fs:openFile", filePath),
+    openFileInDir: (dirPath, filename) => ipcRenderer.invoke("fs:openFileInDir", dirPath, filename),
     showInFolder: (filePath) => ipcRenderer.invoke("fs:showInFolder", filePath)
   },
   external: {

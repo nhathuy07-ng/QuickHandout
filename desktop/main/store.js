@@ -1,6 +1,7 @@
 const fs = require("node:fs/promises");
 const path = require("node:path");
 const { app } = require("electron");
+const { writeJsonAtomic } = require("./helpers/atomic-file");
 
 const RULES_FILE = "rules.json";
 
@@ -22,11 +23,8 @@ async function getRules() {
 }
 
 async function saveRules(rules) {
-  const target = rulesPath();
-  const tmp = `${target}.tmp`;
-  await fs.mkdir(path.dirname(target), { recursive: true });
-  await fs.writeFile(tmp, JSON.stringify(Array.isArray(rules) ? rules : [], null, 2), "utf8");
-  await fs.rename(tmp, target);
+  const safeRules = Array.isArray(rules) ? rules : [];
+  await writeJsonAtomic(rulesPath(), safeRules, { spaces: 2 });
 }
 
 module.exports = {

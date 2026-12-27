@@ -1,6 +1,8 @@
 const fs = require("node:fs/promises");
 const path = require("node:path");
 const { app, BrowserWindow, safeStorage, session } = require("electron");
+const { writeJsonAtomic } = require("./helpers/atomic-file");
+const { buildCookieHeader, normalizeCanvasUrl } = require("./helpers/url-utils");
 
 const CANVAS_PARTITION = "persist:canvas";
 
@@ -15,20 +17,8 @@ function authFilePath() {
   return path.join(app.getPath("userData"), "auth.bin");
 }
 
-function normalizeCanvasUrl(rawUrl) {
-  if (typeof rawUrl !== "string" || !rawUrl.trim()) {
-    throw new Error("Enter your Canvas URL (e.g. https://school.instructure.com).");
-  }
-  const withScheme = /^https?:\/\//i.test(rawUrl.trim()) ? rawUrl.trim() : `https://${rawUrl.trim()}`;
-  const parsed = new URL(withScheme);
-  if (parsed.protocol !== "https:" && parsed.protocol !== "http:") {
-    throw new Error("Canvas URL must use https:// or http://.");
-  }
-  return parsed.origin;
-}
-
-function buildCookieHeader(cookies) {
-  return cookies.map((c) => `${c.name}=${c.value}`).join("; ");
+function formatCanvasUserName(user) {
+  return user.name || user.short_name || `User #${user.id}`;
 }
 
 function getAuthHeaders(extra = {}) {
@@ -58,58 +48,59 @@ async function probeSelf(baseUrl, cookies) {
 }
 
 async function persistAuth(baseUrl, cookies) {
-  const payload = JSON.stringify({ baseUrl, cookies, savedAt: Date.now() });
+  const savedAt = Date.now();
   const encrypted = safeStorage.isEncryptionAvailable();
 
   const envelope = encrypted
-    ? { encrypted: true, payload: safeStorage.encryptString(payload).toString("base64") }
-    : { encrypted: false, payload: { baseUrl, cookies, savedAt: Date.now() } };
+    ? {
+        encrypted: true,
+        payload: safeStorage.encryptString(JSON.stringify({ baseUrl, cookies, savedAt })).toString("base64")
+      }
+    : { encrypted: false, payload: { baseUrl, cookies, savedAt } };
 
-  const target = authFilePath();
-  const tmp = `${target}.tmp`;
-  await fs.mkdir(path.dirname(target), { recursive: true });
-  await fs.writeFile(tmp, JSON.stringify(envelope), "utf8");
-  await fs.rename(tmp, target);
-
+  await writeJsonAtomic(authFilePath(), envelope);
   return !encrypted;
+}
+
+async function readStoredAuthData() {
+  const raw = await fs.readFile(authFilePath(), "utf8");
+  const envelope = JSON.parse(raw);
+
+  if (envelope?.encrypted) {
+    if (!safeStorage.isEncryptionAvailable()) return null;
+    const decrypted = safeStorage.decryptString(Buffer.from(envelope.payload, "base64"));
+    return { data: JSON.parse(decrypted), insecureStorage: false };
+  }
+
+  if (envelope?.payload) {
+    return { data: envelope.payload, insecureStorage: true };
+  }
+
+  return null;
 }
 
 async function loadAuth() {
   try {
-    const raw = await fs.readFile(authFilePath(), "utf8");
-    const envelope = JSON.parse(raw);
-
-    let data;
-    let insecureStorage = false;
-    if (envelope?.encrypted) {
-      if (!safeStorage.isEncryptionAvailable()) {
-        return getStatus();
-      }
-      const decrypted = safeStorage.decryptString(Buffer.from(envelope.payload, "base64"));
-      data = JSON.parse(decrypted);
-    } else if (envelope?.payload) {
-      data = envelope.payload;
-      insecureStorage = true;
-    } else {
-      return getStatus();
-    }
-
-    if (!data?.baseUrl || !Array.isArray(data?.cookies)) {
+    const stored = await readStoredAuthData();
+    const data = stored?.data;
+    if (!stored || !data?.baseUrl || !Array.isArray(data?.cookies)) {
       return getStatus();
     }
 
     const user = await probeSelf(data.baseUrl, data.cookies).catch(() => null);
-    if (!user) {
-      authState = { baseUrl: data.baseUrl, cookies: [], userName: null, insecureStorage };
-      return getStatus();
-    }
-
-    authState = {
-      baseUrl: data.baseUrl,
-      cookies: data.cookies,
-      userName: user.name || user.short_name || `User #${user.id}`,
-      insecureStorage
-    };
+    authState = user
+      ? {
+          baseUrl: data.baseUrl,
+          cookies: data.cookies,
+          userName: formatCanvasUserName(user),
+          insecureStorage: stored.insecureStorage
+        }
+      : {
+          baseUrl: data.baseUrl,
+          cookies: [],
+          userName: null,
+          insecureStorage: stored.insecureStorage
+        };
   } catch (err) {
     if (err?.code !== "ENOENT") {
       authState = { baseUrl: null, cookies: [], userName: null, insecureStorage: false };
@@ -178,7 +169,7 @@ function signIn(rawUrl, parentWindow) {
         authState = {
           baseUrl,
           cookies,
-          userName: user.name || user.short_name || `User #${user.id}`,
+          userName: formatCanvasUserName(user),
           insecureStorage
         };
 
@@ -231,4 +222,3 @@ module.exports = {
   signIn,
   signOut
 };
-

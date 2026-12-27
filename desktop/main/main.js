@@ -1,26 +1,19 @@
 const os = require("node:os");
 const path = require("node:path");
 const { app, BrowserWindow, ipcMain, Menu, shell } = require("electron");
+const { resolvePinnedUserDataPath } = require("./helpers/file-paths");
+const { assertHttpUrl } = require("./helpers/url-utils");
 
 // Pin platform-specific userData directory so renaming package.json never orphans user data.
-function resolvePinnedUserDataPath() {
-  switch (process.platform) {
-    case "linux": {
-      const configHome = process.env.XDG_CONFIG_HOME || path.join(os.homedir(), ".config");
-      return path.join(configHome, "quickhandout");
-    }
-    case "darwin":
-      return path.join(os.homedir(), "Library", "Application Support", "QuickHandout");
-    case "win32": {
-      const appData = process.env.APPDATA || path.join(os.homedir(), "AppData", "Roaming");
-      return path.join(appData, "QuickHandout");
-    }
-    default:
-      return app.getPath("userData");
-  }
-}
-
-app.setPath("userData", resolvePinnedUserDataPath());
+app.setPath(
+  "userData",
+  resolvePinnedUserDataPath({
+    platform: process.platform,
+    env: process.env,
+    homedir: os.homedir(),
+    fallbackPath: app.getPath("userData")
+  })
+);
 
 const auth = require("./auth");
 const canvasApi = require("./canvas-api");
@@ -69,15 +62,12 @@ function registerIpc() {
   ipcMain.handle("fs:downloadToDir", (_event, payload) => fsOps.downloadToDir(payload));
   ipcMain.handle("fs:downloadDefault", (_event, payload) => fsOps.downloadDefault(payload));
   ipcMain.handle("fs:openFile", (_event, filePath) => fsOps.openFile(filePath));
+  ipcMain.handle("fs:openFileInDir", (_event, dirPath, filename) =>
+    fsOps.openFileInDir(dirPath, filename)
+  );
   ipcMain.handle("fs:showInFolder", (_event, filePath) => fsOps.showInFolder(filePath));
 
-  ipcMain.handle("external:openUrl", (_event, url) => {
-    const parsed = new URL(url);
-    if (parsed.protocol !== "https:" && parsed.protocol !== "http:") {
-      throw new Error("Refusing to open non-HTTP(S) URL.");
-    }
-    return shell.openExternal(parsed.toString());
-  });
+  ipcMain.handle("external:openUrl", (_event, url) => shell.openExternal(assertHttpUrl(url)));
 }
 
 app.whenReady().then(async () => {

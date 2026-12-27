@@ -6,53 +6,11 @@ const { pipeline } = require("node:stream/promises");
 const { app, dialog, shell } = require("electron");
 const auth = require("./auth");
 const canvasApi = require("./canvas-api");
-
-function getFileExtension(name) {
-  if (typeof name !== "string") return "";
-  const base = name.split(/[/\\]/).pop() ?? "";
-  const dotIdx = base.lastIndexOf(".");
-  if (dotIdx <= 0 || dotIdx === base.length - 1) return "";
-  const ext = base.slice(dotIdx).toLowerCase();
-  return /^\.[a-z0-9]{1,12}$/.test(ext) ? ext : "";
-}
-
-function getFilenameFromDisposition(header) {
-  if (typeof header !== "string") return "";
-  const utf8Match = header.match(/filename\*\s*=\s*UTF-8''([^;]+)/i);
-  if (utf8Match) {
-    try {
-      return decodeURIComponent(utf8Match[1].trim());
-    } catch {
-      return "";
-    }
-  }
-  const plainMatch = header.match(/filename\s*=\s*(?:"([^"]+)"|([^;\s]+))/i);
-  return (plainMatch?.[1] ?? plainMatch?.[2] ?? "").trim();
-}
-
-function ensureFileExtension(filename, sourceName) {
-  const sourceExt = getFileExtension(sourceName);
-  if (!sourceExt) return filename;
-  if (filename.toLowerCase().endsWith(sourceExt)) return filename;
-  return `${filename}${sourceExt}`;
-}
-
-function sanitizeFilename(name) {
-  const cleaned = String(name || "download")
-    .replace(/[/\\:*?"<>|\0]+/g, "_")
-    .trim();
-  return cleaned && cleaned !== "." && cleaned !== ".." ? cleaned : "download";
-}
-
-function resolveSafeTarget(dirPath, filename) {
-  const resolvedDir = path.resolve(dirPath);
-  const resolvedFile = path.resolve(resolvedDir, sanitizeFilename(filename));
-  const prefix = resolvedDir.endsWith(path.sep) ? resolvedDir : `${resolvedDir}${path.sep}`;
-  if (!resolvedFile.startsWith(prefix)) {
-    throw new Error("Resolved file path escapes the destination directory.");
-  }
-  return resolvedFile;
-}
+const {
+  resolveDownloadFilename,
+  resolvePathInsideDir,
+  resolveSafeTarget
+} = require("./helpers/file-paths");
 
 async function pickDirectory(parentWindow) {
   const result = await dialog.showOpenDialog(parentWindow || undefined, {
@@ -83,9 +41,7 @@ async function listFiles(dirPath) {
 
 async function streamDownload(meta, baseName, dirPath) {
   const baseUrl = auth.getBaseUrl();
-  const isSameOrigin = Boolean(
-    baseUrl && new URL(meta.url, baseUrl).origin === baseUrl
-  );
+  const isSameOrigin = Boolean(baseUrl && new URL(meta.url, baseUrl).origin === baseUrl);
   const headers = isSameOrigin
     ? auth.getAuthHeaders({ Accept: "*/*" })
     : { Accept: "*/*" };
@@ -99,12 +55,6 @@ async function streamDownload(meta, baseName, dirPath) {
     throw new Error(`Failed to download file bytes (HTTP ${res.status}).`);
   }
 
-  let filename = ensureFileExtension(baseName, meta.display_name);
-  if (!getFileExtension(meta.display_name)) {
-    const dispName = getFilenameFromDisposition(res.headers.get("Content-Disposition"));
-    filename = ensureFileExtension(baseName, dispName);
-  }
-
   const contentType = (res.headers.get("content-type") || "").toLowerCase();
   const metaType = (meta.content_type || "").toLowerCase();
   if (contentType.includes("text/html") && !metaType.includes("text/html")) {
@@ -113,7 +63,11 @@ async function streamDownload(meta, baseName, dirPath) {
     );
   }
 
-  filename = sanitizeFilename(filename);
+  const filename = resolveDownloadFilename(
+    baseName,
+    meta.display_name,
+    res.headers.get("Content-Disposition")
+  );
   const targetPath = resolveSafeTarget(dirPath, filename);
   const tmpPath = `${targetPath}.tmp`;
 
@@ -146,6 +100,15 @@ async function openFile(filePath) {
   return shell.openPath(filePath);
 }
 
+async function openFileInDir(dirPath, filename) {
+  try {
+    const targetPath = resolvePathInsideDir(dirPath, filename);
+    return await shell.openPath(targetPath);
+  } catch (err) {
+    return err instanceof Error ? err.message : String(err);
+  }
+}
+
 function showInFolder(filePath) {
   if (typeof filePath === "string" && filePath) {
     shell.showItemInFolder(filePath);
@@ -159,6 +122,6 @@ module.exports = {
   downloadToDir,
   downloadDefault,
   openFile,
+  openFileInDir,
   showInFolder
 };
-

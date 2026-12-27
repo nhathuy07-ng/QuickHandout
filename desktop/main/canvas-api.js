@@ -1,36 +1,39 @@
 const auth = require("./auth");
+const { parseNextLink } = require("./helpers/url-utils");
 
-function parseNextLink(linkHeader) {
-  if (!linkHeader) return null;
-  for (const part of linkHeader.split(",")) {
-    const match = part.match(/<([^>]+)>\s*;\s*rel="next"/);
-    if (match) return match[1];
-  }
-  return null;
-}
-
-async function fetchPaginated(pathAndQuery) {
+async function fetchCanvasResponse(urlOrPath, { contextLabel = "" } = {}) {
   const baseUrl = auth.getBaseUrl();
   if (!baseUrl) {
     throw new Error("Not signed in to Canvas.");
   }
 
+  const resolved = new URL(urlOrPath, baseUrl);
+  if (resolved.origin !== baseUrl) {
+    throw new Error("Refusing cross-origin Canvas API URL.");
+  }
+
+  const res = await fetch(resolved.toString(), {
+    method: "GET",
+    headers: auth.getAuthHeaders()
+  });
+
+  if (res.status === 401 || res.status === 403) {
+    throw new Error("Canvas session expired. Please sign in again.");
+  }
+  if (!res.ok) {
+    const suffix = contextLabel ? ` for ${contextLabel}` : "";
+    throw new Error(`Canvas API returned HTTP ${res.status}${suffix}.`);
+  }
+
+  return { res, baseUrl };
+}
+
+async function fetchPaginated(pathAndQuery) {
   const items = [];
-  let nextUrl = new URL(pathAndQuery, baseUrl).toString();
+  let nextTarget = pathAndQuery;
 
-  while (nextUrl) {
-    const res = await fetch(nextUrl, {
-      method: "GET",
-      headers: auth.getAuthHeaders()
-    });
-
-    if (res.status === 401 || res.status === 403) {
-      throw new Error("Canvas session expired. Please sign in again.");
-    }
-    if (!res.ok) {
-      throw new Error(`Canvas API returned HTTP ${res.status}.`);
-    }
-
+  while (nextTarget) {
+    const { res, baseUrl } = await fetchCanvasResponse(nextTarget);
     const page = await res.json();
     if (!Array.isArray(page)) {
       throw new Error("Expected an array response from Canvas API.");
@@ -40,9 +43,9 @@ async function fetchPaginated(pathAndQuery) {
     const candidate = parseNextLink(res.headers.get("Link"));
     if (candidate) {
       const parsed = new URL(candidate, baseUrl);
-      nextUrl = parsed.origin === baseUrl ? parsed.toString() : null;
+      nextTarget = parsed.origin === baseUrl ? parsed.toString() : null;
     } else {
-      nextUrl = null;
+      nextTarget = null;
     }
   }
 
@@ -107,28 +110,7 @@ async function getCourseFileModules(courseId) {
 }
 
 async function getFileMetadata(fileApiUrl) {
-  const baseUrl = auth.getBaseUrl();
-  if (!baseUrl) {
-    throw new Error("Not signed in to Canvas.");
-  }
-
-  const resolved = new URL(fileApiUrl, baseUrl);
-  if (resolved.origin !== baseUrl) {
-    throw new Error("Refusing cross-origin Canvas file metadata URL.");
-  }
-
-  const res = await fetch(resolved.toString(), {
-    method: "GET",
-    headers: auth.getAuthHeaders()
-  });
-
-  if (res.status === 401 || res.status === 403) {
-    throw new Error("Canvas session expired. Please sign in again.");
-  }
-  if (!res.ok) {
-    throw new Error(`Canvas API returned HTTP ${res.status} for file metadata.`);
-  }
-
+  const { res } = await fetchCanvasResponse(fileApiUrl, { contextLabel: "file metadata" });
   const data = await res.json();
   if (!data?.url) {
     throw new Error("Canvas file metadata did not include a download URL.");
@@ -152,4 +134,3 @@ module.exports = {
   getCourseFileModules,
   getFileMetadata
 };
-
