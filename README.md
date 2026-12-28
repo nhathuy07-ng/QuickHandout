@@ -1,6 +1,6 @@
 # QuickHandout
 
-Chromium Manifest V3 web extension to download, organize, and bookmark course files for Canvas LMS.
+Desktop app to download, organize, and bookmark course files for Canvas LMS.
 
 ## Local Development Setup (Chromium)
 
