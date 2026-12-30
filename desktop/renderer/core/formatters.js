@@ -19,3 +19,18 @@ export function formatRuleListCounter(visibleCount, totalCount, hasQuery = false
   }
   return pluralize(totalCount, "rule");
 }
+
+export function truncateMiddle(text, maxLength = 38) {
+  if (typeof text !== "string") return "";
+  if (text.length <= maxLength) return text;
+  if (maxLength < 5) {
+    return `${text.slice(0, Math.max(1, maxLength - 1))}…`;
+  }
+  const headLen = Math.ceil((maxLength - 1) / 2);
+  const tailLen = Math.floor((maxLength - 1) / 2);
+  return `${text.slice(0, headLen)}…${text.slice(text.length - tailLen)}`;
+}
+
+export function formatRulePopoverOptionLabel(rule, maxPathLength = 38) {
+  return `${rule.name} (${truncateMiddle(rule.folderPath ?? "", maxPathLength)})`;
+}

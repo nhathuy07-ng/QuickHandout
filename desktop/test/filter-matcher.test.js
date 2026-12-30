@@ -1,9 +1,10 @@
 const assert = require("node:assert/strict");
 const test = require("node:test");
 
-test("filter-matcher validates filters and evaluates last-matching-complete-rule semantics", async () => {
+test("filter-matcher validates filters, matches a defined rule, and lists all matching complete rules", async () => {
   const {
     isRuleComplete,
+    listRulesMatchingCourseFile,
     matchRule,
     testFilterMatch,
     validateFilter
@@ -13,6 +14,7 @@ test("filter-matcher validates filters and evaluates last-matching-complete-rule
   assert.equal(validateFilter("contains", "   ").valid, false);
   assert.equal(validateFilter("regex", "[unclosed").valid, false);
   assert.equal(validateFilter("regex", "^Week\\s+\\d+").valid, true);
+  assert.equal(validateFilter("allFiles", "").valid, true);
 
   assert.equal(isRuleComplete({ folderPath: "/home/user/slides" }), true);
   assert.equal(isRuleComplete({ folderPath: null }), false);
@@ -37,7 +39,7 @@ test("filter-matcher validates filters and evaluates last-matching-complete-rule
     },
     {
       id: "r2",
-      name: "Labs (override)",
+      name: "Labs",
       courseId: 101,
       filterType: "startsWith",
       filterValue: "Lab",
@@ -53,7 +55,20 @@ test("filter-matcher validates filters and evaluates last-matching-complete-rule
     }
   ];
 
-  assert.equal(matchRule(101, "Lab 1.pdf", rules)?.id, "r2");
-  assert.equal(matchRule(101, "Syllabus.pdf", rules)?.id, "r1");
-  assert.equal(matchRule(999, "Lab 1.pdf", rules), null);
+  assert.equal(matchRule(101, "Lab 1.pdf", rules[0]), true);
+  assert.equal(matchRule(101, "Lab 1.pdf", rules[1]), true);
+  assert.equal(matchRule(101, "Syllabus.pdf", rules[1]), false);
+  assert.equal(matchRule(999, "Lab 1.pdf", rules[0]), false);
+  assert.equal(matchRule(101, "Lab 1.pdf", undefined), false);
+
+  assert.deepEqual(
+    listRulesMatchingCourseFile(101, "Lab 1.pdf", rules).map((r) => r.id),
+    ["r1", "r2"]
+  );
+  assert.deepEqual(
+    listRulesMatchingCourseFile(101, "Syllabus.pdf", rules).map((r) => r.id),
+    ["r1"]
+  );
+  assert.deepEqual(listRulesMatchingCourseFile(999, "Lab 1.pdf", rules), []);
+  assert.deepEqual(listRulesMatchingCourseFile(101, "Readme.txt", rules), []);
 });

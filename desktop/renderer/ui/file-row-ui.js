@@ -18,7 +18,7 @@ export function createModuleSectionElement(moduleName, rowEls) {
 export function createFileRowElement(
   file,
   actionButtons,
-  { destinationRule = null, onOpenExternalUrl } = {}
+  { destinationText = "", destinationTitle = "", onOpenExternalUrl } = {}
 ) {
   const infoEl = document.createElement("div");
   infoEl.className = "file-info";
@@ -38,11 +38,11 @@ export function createFileRowElement(
 
   infoEl.append(nameEl);
 
-  if (destinationRule) {
+  if (destinationText) {
     const destEl = document.createElement("span");
     destEl.className = "file-dest";
-    destEl.textContent = destinationRule.name;
-    destEl.title = `Folder: ${destinationRule.folderPath}`;
+    destEl.textContent = destinationText;
+    destEl.title = destinationTitle;
     infoEl.append(destEl);
   }
 

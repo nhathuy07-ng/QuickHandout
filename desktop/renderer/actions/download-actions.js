@@ -5,9 +5,13 @@ import {
   filterModulesForRule,
   formatCourseName
 } from "../core/courses-model.js";
-import { isRuleComplete, matchRule } from "../core/filter-matcher.js";
+import {
+  isRuleComplete,
+  listRulesMatchingCourseFile
+} from "../core/filter-matcher.js";
 import {
   formatFileListCounter,
+  formatRulePopoverOptionLabel,
   getErrorMessage,
   pluralize
 } from "../core/formatters.js";
@@ -21,6 +25,11 @@ import {
   renderDownloadNoSelectionState,
   updateDownloadControlsDisabled
 } from "../ui/download-tab-ui.js";
+import {
+  closeRuleActionPopover,
+  createRulePopoverOptionElement,
+  openRuleActionPopover
+} from "../ui/rule-action-popover-ui.js";
 import {
   createRuleMatchedFileSectionElement,
   renderRuleBatchBar
@@ -94,6 +103,7 @@ export function syncDownloadDropdownSelection() {
   const { selection } = appState.download;
 
   if (selection?.kind === "course") {
+    appState.download.currentRule = undefined;
     const course = appState.courses.find((c) => c.id === selection.id) ?? null;
     if (!course) {
       appState.download.selection = null;
@@ -105,11 +115,14 @@ export function syncDownloadDropdownSelection() {
     const rule = appState.rules.find((r) => r.id === selection.id) ?? null;
     if (!rule) {
       appState.download.selection = null;
+      appState.download.currentRule = undefined;
       setDropdownSelection(dropdown, null, null);
     } else {
+      appState.download.currentRule = rule;
       setDropdownSelection(dropdown, selection, rule.name);
     }
   } else {
+    appState.download.currentRule = undefined;
     setDropdownSelection(dropdown, null, null);
   }
 
@@ -142,16 +155,15 @@ async function scanSingleRuleDirectory(rule) {
 }
 
 async function rescanActiveDownloadDirectories() {
-  const { selection } = appState.download;
+  const { selection, currentRule } = appState.download;
   if (!selection) return;
 
-  if (selection.kind === "course") {
+  if (currentRule === undefined) {
     await scanCourseRuleDirectories(selection.id);
     return;
   }
 
-  const activeRule = appState.rules.find((r) => r.id === selection.id) ?? null;
-  await scanSingleRuleDirectory(activeRule);
+  await scanSingleRuleDirectory(currentRule);
 }
 
 function renderSelectedCourseFiles(courseId) {
@@ -164,10 +176,35 @@ function renderSelectedCourseFiles(courseId) {
   let totalFiles = 0;
   const sectionEls = visibleModules.map((mod) => {
     const rowEntries = mod.files.map((file) => {
-      const matchedRule = matchRule(courseId, file.title, appState.rules);
-      const dirFiles = matchedRule ? appState.download.filesByDir.get(matchedRule.folderPath) : null;
-      const existsOnDisk = Boolean(dirFiles && dirFiles.has(file.title));
-      return { file, matchedRule, existsOnDisk };
+      const matchingRules = listRulesMatchingCourseFile(courseId, file.title, appState.rules);
+      const ruleEntries = matchingRules.map((rule) => {
+        const dirFiles = appState.download.filesByDir.get(rule.folderPath);
+        const existsOnDisk = Boolean(dirFiles && dirFiles.has(file.title));
+        return {
+          rule,
+          existsOnDisk,
+          popoverLabel: formatRulePopoverOptionLabel(rule),
+          folderPath: rule.folderPath
+        };
+      });
+
+      const hasAnyOnDisk = ruleEntries.some((entry) => entry.existsOnDisk);
+      const allExistOnDisk =
+        ruleEntries.length > 0 && ruleEntries.every((entry) => entry.existsOnDisk);
+      const destinationText = matchingRules.map((rule) => rule.name).join(", ");
+      const destinationTitle =
+        matchingRules.length === 1
+          ? `Folder: ${matchingRules[0].folderPath}`
+          : matchingRules.map((rule) => `${rule.name}: ${rule.folderPath}`).join("\n");
+
+      return {
+        file,
+        ruleEntries,
+        hasAnyOnDisk,
+        allExistOnDisk,
+        destinationText,
+        destinationTitle
+      };
     });
     totalFiles += rowEntries.length;
     return createCourseFileSectionElement(mod.name, rowEntries);
@@ -230,11 +267,12 @@ export function renderActiveDownloadView() {
   const { selection } = appState.download;
 
   if (!selection) {
+    appState.download.currentRule = undefined;
     renderDownloadNoSelectionState(downloadUi);
     return;
   }
 
-  if (selection.kind === "course") {
+  if (appState.download.currentRule === undefined && selection.kind === "course") {
     renderSelectedCourseFiles(selection.id);
     return;
   }
@@ -242,10 +280,12 @@ export function renderActiveDownloadView() {
   const rule = appState.rules.find((r) => r.id === selection.id) ?? null;
   if (!rule) {
     appState.download.selection = null;
+    appState.download.currentRule = undefined;
     renderDownloadNoSelectionState(downloadUi);
     return;
   }
 
+  appState.download.currentRule = rule;
   renderSelectedRuleMatchedFiles(rule);
 }
 
@@ -254,6 +294,7 @@ export async function selectCourseForDownload(courseId) {
   const loadId = ++appState.download.activeLoadId;
 
   appState.download.selection = { kind: "course", id: courseId };
+  appState.download.currentRule = undefined;
   appState.download.modules = [];
   appState.download.filesByDir = new Map();
   appState.download.searchQuery = "";
@@ -286,6 +327,7 @@ export async function selectRuleForDownload(ruleId) {
   const loadId = ++appState.download.activeLoadId;
 
   appState.download.selection = { kind: "rule", id: rule.id, courseId: rule.courseId };
+  appState.download.currentRule = rule;
   appState.download.modules = [];
   appState.download.filesByDir = new Map();
   appState.download.searchQuery = "";
@@ -385,6 +427,70 @@ export async function redownloadFileWithRule(file, rule, btnEl) {
   } finally {
     setButtonLoading(btnEl, false);
   }
+}
+
+export async function handleCourseFileOpenClick(file, ruleEntries, triggerBtnEl) {
+  if (ruleEntries.length === 0) return;
+
+  if (ruleEntries.length === 1) {
+    const [only] = ruleEntries;
+    if (only.existsOnDisk) {
+      await openSavedOrganizedFile(only.rule.folderPath, file.title);
+    }
+    return;
+  }
+
+  const { rulePopover } = appState.ui.downloadTab;
+  const optionEls = ruleEntries.map((entry) =>
+    createRulePopoverOptionElement({
+      label: entry.popoverLabel,
+      title: entry.folderPath,
+      disabled: !entry.existsOnDisk,
+      onSelect: () => {
+        closeRuleActionPopover(rulePopover);
+        openSavedOrganizedFile(entry.rule.folderPath, file.title);
+      }
+    })
+  );
+  openRuleActionPopover(rulePopover, triggerBtnEl, optionEls);
+}
+
+export async function handleCourseFileDownloadClick(file, ruleEntries, triggerBtnEl) {
+  if (ruleEntries.length === 0) {
+    await downloadUnorganizedFile(file, triggerBtnEl);
+    return;
+  }
+
+  if (ruleEntries.length === 1) {
+    const [only] = ruleEntries;
+    if (only.existsOnDisk) {
+      await redownloadFileWithRule(file, only.rule, triggerBtnEl);
+    } else {
+      await downloadFileWithRule(file, only.rule, triggerBtnEl);
+    }
+    return;
+  }
+
+  const { rulePopover } = appState.ui.downloadTab;
+  const hasAnyOnDisk = ruleEntries.some((entry) => entry.existsOnDisk);
+  const optionEls = ruleEntries.map((entry) =>
+    createRulePopoverOptionElement({
+      label: entry.popoverLabel,
+      title: entry.folderPath,
+      iconName: entry.existsOnDisk ? "update" : null,
+      showIconSlot: hasAnyOnDisk,
+      disabled: false,
+      onSelect: () => {
+        closeRuleActionPopover(rulePopover);
+        if (entry.existsOnDisk) {
+          redownloadFileWithRule(file, entry.rule, triggerBtnEl);
+        } else {
+          downloadFileWithRule(file, entry.rule, triggerBtnEl);
+        }
+      }
+    })
+  );
+  openRuleActionPopover(rulePopover, triggerBtnEl, optionEls);
 }
 
 async function runRuleBatchDownload(rule, files) {

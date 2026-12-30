@@ -1,55 +1,59 @@
 import {
-  downloadFileWithRule,
-  downloadUnorganizedFile,
-  openExternalCanvasUrl,
-  openSavedOrganizedFile,
-  redownloadFileWithRule
+  handleCourseFileDownloadClick,
+  handleCourseFileOpenClick,
+  openExternalCanvasUrl
 } from "../actions/download-actions.js";
 import { buildIconButton } from "./dom-helpers.js";
 import { createFileRowElement, createModuleSectionElement } from "./file-row-ui.js";
 
 export function createCourseFileSectionElement(moduleName, rowEntries) {
-  const rowEls = rowEntries.map(({ file, matchedRule, existsOnDisk }) => {
-    const actionButtons = [];
+  const rowEls = rowEntries.map(
+    ({
+      file,
+      ruleEntries,
+      hasAnyOnDisk,
+      allExistOnDisk,
+      destinationText,
+      destinationTitle
+    }) => {
+      const actionButtons = [];
 
-    if (matchedRule && existsOnDisk) {
-      const openBtn = document.createElement("button");
-      openBtn.type = "button";
-      openBtn.className = "btn";
-      openBtn.textContent = "Open";
-      openBtn.addEventListener("click", () => {
-        openSavedOrganizedFile(matchedRule.folderPath, file.title);
-      });
-      actionButtons.push(openBtn);
-    }
-
-    if (file.url) {
-      if (matchedRule && existsOnDisk) {
-        actionButtons.push(
-          buildIconButton("update", "Re-download", (btnEl) => {
-            redownloadFileWithRule(file, matchedRule, btnEl);
-          })
-        );
-      } else if (matchedRule) {
-        actionButtons.push(
-          buildIconButton("download", "Download", (btnEl) => {
-            downloadFileWithRule(file, matchedRule, btnEl);
-          })
-        );
-      } else {
-        actionButtons.push(
-          buildIconButton("download", "Download", (btnEl) => {
-            downloadUnorganizedFile(file, btnEl);
-          })
-        );
+      if (ruleEntries.length > 0 && hasAnyOnDisk) {
+        const openBtn = document.createElement("button");
+        openBtn.type = "button";
+        openBtn.className = "btn";
+        openBtn.textContent = "Open";
+        if (ruleEntries.length >= 2) {
+          openBtn.setAttribute("aria-expanded", "false");
+        }
+        openBtn.addEventListener("click", () => {
+          handleCourseFileOpenClick(file, ruleEntries, openBtn);
+        });
+        actionButtons.push(openBtn);
       }
-    }
 
-    return createFileRowElement(file, actionButtons, {
-      destinationRule: matchedRule,
-      onOpenExternalUrl: openExternalCanvasUrl
-    });
-  });
+      if (file.url) {
+        const isRedownload = ruleEntries.length > 0 && allExistOnDisk;
+        const downloadBtn = buildIconButton(
+          isRedownload ? "update" : "download",
+          isRedownload ? "Re-download" : "Download",
+          (btnEl) => {
+            handleCourseFileDownloadClick(file, ruleEntries, btnEl);
+          }
+        );
+        if (ruleEntries.length >= 2) {
+          downloadBtn.setAttribute("aria-expanded", "false");
+        }
+        actionButtons.push(downloadBtn);
+      }
+
+      return createFileRowElement(file, actionButtons, {
+        destinationText,
+        destinationTitle,
+        onOpenExternalUrl: openExternalCanvasUrl
+      });
+    }
+  );
 
   return createModuleSectionElement(moduleName, rowEls);
 }

@@ -7,6 +7,10 @@ import {
   updateDownloadSearchQuery
 } from "../actions/download-actions.js";
 import { buildEmptyStateBox } from "./dom-helpers.js";
+import {
+  buildRuleActionPopoverUi,
+  closeRuleActionPopover
+} from "./rule-action-popover-ui.js";
 import { buildSearchableDropdown, setDropdownDisabled } from "./searchable-dropdown-ui.js";
 import { buildStatusBar } from "./status-bar-ui.js";
 
@@ -18,6 +22,7 @@ export function updateDownloadControlsDisabled(downloadUi, { isLoadingCourses, i
 }
 
 export function renderDownloadNoSelectionState(downloadUi) {
+  closeRuleActionPopover(downloadUi.rulePopover);
   downloadUi.batchBarEl.hidden = true;
   downloadUi.searchInputEl.hidden = true;
   downloadUi.counterLineEl.hidden = true;
@@ -28,6 +33,7 @@ export function renderDownloadNoSelectionState(downloadUi) {
 }
 
 export function renderDownloadLoadingFilesState(downloadUi) {
+  closeRuleActionPopover(downloadUi.rulePopover);
   downloadUi.searchInputEl.value = "";
   downloadUi.searchInputEl.hidden = false;
   downloadUi.batchBarEl.hidden = true;
@@ -40,6 +46,7 @@ export function addSectionsToFileList(
   sectionEls,
   { emptyMessage = "", counterText, hideBatchBar = true } = {}
 ) {
+  closeRuleActionPopover(downloadUi.rulePopover);
   if (hideBatchBar) {
     downloadUi.batchBarEl.hidden = true;
   }
@@ -104,6 +111,15 @@ export function buildDownloadTabUi(containerEl) {
   containerEl.append(toolbarEl);
   const statusBar = buildStatusBar(containerEl);
   containerEl.append(searchInputEl,batchBarEl, listAreaEl, counterLineEl);
+  const rulePopover = buildRuleActionPopoverUi(containerEl);
+
+  listAreaEl.addEventListener(
+    "scroll",
+    () => {
+      closeRuleActionPopover(rulePopover);
+    },
+    { passive: true }
+  );
 
   const dropdown = buildSearchableDropdown(dropdownSlotEl, {
     placeholder: "Select a course or save rule",
@@ -132,6 +148,7 @@ export function buildDownloadTabUi(containerEl) {
     searchInputEl,
     listAreaEl,
     counterLineEl,
-    dropdown
+    dropdown,
+    rulePopover
   };
 }

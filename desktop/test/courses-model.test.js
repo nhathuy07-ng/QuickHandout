@@ -37,7 +37,7 @@ test("courses-model formats names and filters courses/modules", async () => {
     }
   ];
 
-  const pdfRule = { filterType: "endsWith", filterValue: ".pdf" };
+  const pdfRule = { courseId: 10, filterType: "endsWith", filterValue: ".pdf" };
   const ruleModules = filterModulesForRule(modules, pdfRule);
   assert.equal(ruleModules.length, 2);
   assert.equal(ruleModules[0].files.length, 1);

@@ -16,12 +16,7 @@ function renderSvgIconPaths(svgEl, iconName) {
   }
 }
 
-export function buildIconButton(iconName, label, onClick) {
-  const btn = document.createElement("button");
-  btn.type = "button";
-  btn.className = "btn";
-  btn.dataset.icon = iconName;
-
+export function buildSvgIcon(iconName) {
   const svg = document.createElementNS(SVG_NS, "svg");
   svg.setAttribute("viewBox", "0 0 16 16");
   svg.setAttribute("fill", "none");
@@ -31,8 +26,16 @@ export function buildIconButton(iconName, label, onClick) {
   svg.setAttribute("stroke-linejoin", "round");
   svg.setAttribute("aria-hidden", "true");
   renderSvgIconPaths(svg, iconName);
+  return svg;
+}
 
-  btn.append(svg, label);
+export function buildIconButton(iconName, label, onClick) {
+  const btn = document.createElement("button");
+  btn.type = "button";
+  btn.className = "btn";
+  btn.dataset.icon = iconName;
+
+  btn.append(buildSvgIcon(iconName), label);
   btn.addEventListener("click", () => onClick(btn));
   return btn;
 }

@@ -1,4 +1,4 @@
-import { isRuleComplete, testFilterMatch } from "./filter-matcher.js";
+import { isRuleComplete, matchRule } from "./filter-matcher.js";
 
 export function formatCourseName(courseId, courses) {
   const list = Array.isArray(courses) ? courses : [];
@@ -24,7 +24,7 @@ export function filterModulesForRule(modules, rule) {
 
   const matched = [];
   for (const mod of list) {
-    const files = mod.files.filter((file) => testFilterMatch(rule, file.title));
+    const files = mod.files.filter((file) => matchRule(rule.courseId, file.title, rule));
     if (files.length > 0) {
       matched.push({ ...mod, files });
     }

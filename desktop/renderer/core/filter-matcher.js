@@ -67,17 +67,19 @@ export function testFilterMatch(rule, filename) {
 }
 
 /**
- * Finds the matching COMPLETE rule for a course file.
- * Rules are evaluated in order; the LAST matching complete rule wins.
+ * Checks whether a course file matches a single defined rule.
  */
-export function matchRule(courseId, filename, rules) {
-  let winner = null;
-  for (const rule of rules) {
-    if (rule.courseId !== courseId) continue;
-    if (!isRuleComplete(rule)) continue;
-    if (testFilterMatch(rule, filename)) {
-      winner = rule;
-    }
-  }
-  return winner;
+export function matchRule(courseId, filename, rule) {
+  if (!rule || rule.courseId !== courseId) return false;
+  return testFilterMatch(rule, filename);
+}
+
+/**
+ * Lists all COMPLETE rules matching a course file in evaluation order.
+ */
+export function listRulesMatchingCourseFile(courseId, filename, rules) {
+  if (!Array.isArray(rules)) return [];
+  return rules.filter(
+    (rule) => isRuleComplete(rule) && matchRule(courseId, filename, rule)
+  );
 }

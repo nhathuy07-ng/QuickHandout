@@ -11,6 +11,7 @@ export const appState = {
 
   download: {
     selection: null, // { kind: "course", id: number } | { kind: "rule", id: string, courseId: number } | null
+    currentRule: undefined, // Rule | undefined (defined when selection.kind === "rule", undefined in Course view)
     modules: [],
     filesByDir: new Map(), // Map<string, Set<string>>
     searchQuery: "",

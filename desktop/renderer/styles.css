@@ -764,4 +764,87 @@ main > [role="tabpanel"] {
   max-height: 320px;
 }
 
+/* Anchored multi-rule file action popover */
+.is-popover-anchor {
+  anchor-name: --active-rule-trigger;
+}
+
+.rule-action-popover {
+  padding: 0;
+  border: 1px solid var(--border);
+  background: var(--bg);
+  color: var(--fg);
+  min-width: 220px;
+  max-width: min(420px, calc(100vw - 24px));
+}
+
+@supports (position-area: block-end) {
+  .rule-action-popover {
+    position-anchor: --active-rule-trigger;
+    inset: auto;
+    margin: 4px 0;
+    position-area: block-end span-inline-start;
+    position-try-fallbacks: flip-block, flip-inline, flip-block flip-inline;
+  }
+}
+
+.rule-popover-list {
+  display: flex;
+  flex-direction: column;
+  max-height: 240px;
+  overflow-y: auto;
+}
+
+.rule-popover-option {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  width: 100%;
+  padding: 7px 10px;
+  border: none;
+  border-top: 1px solid var(--border);
+  background: transparent;
+  color: var(--fg);
+  font: inherit;
+  text-align: left;
+  cursor: pointer;
+}
+
+.rule-popover-icon-slot {
+  width: 13px;
+  height: 13px;
+  flex-shrink: 0;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+}
+
+.rule-popover-icon-slot svg {
+  width: 13px;
+  height: 13px;
+  display: block;
+}
+
+.rule-popover-option-label {
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.rule-popover-option:first-child {
+  border-top: none;
+}
+
+.rule-popover-option:hover:not(:disabled),
+.rule-popover-option:focus-visible {
+  background: var(--surface-hover);
+  outline: none;
+}
+
+.rule-popover-option:disabled {
+  opacity: 0.45;
+  cursor: default;
+}
+
 

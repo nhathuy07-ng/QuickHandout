@@ -79,6 +79,7 @@ export async function signOutUser() {
   await window.qh.auth.signOut();
   appState.courses = [];
   appState.download.selection = null;
+  appState.download.currentRule = undefined;
   appState.download.modules = [];
   appState.download.filesByDir = new Map();
   appState.download.searchQuery = "";
