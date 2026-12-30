@@ -42,7 +42,7 @@ export function showStatusText(handle, message, tone = "neutral") {
   applyStatusToneAndTimer(handle, tone, { dismissible: true });
 }
 
-export function showStatusRich(handle, nodes, tone = "neutral") {
+function showStatusRich(handle, nodes, tone = "neutral") {
   if (!handle) return;
   stopStatusTimer(handle);
   if (!Array.isArray(nodes) || nodes.length === 0) {

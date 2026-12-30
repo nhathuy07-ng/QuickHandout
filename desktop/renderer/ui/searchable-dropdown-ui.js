@@ -1,7 +1,11 @@
-function defaultIsSameValue(a, b) {
+function isSameDropdownValue(a, b) {
   if (a === b) return true;
   if (!a || !b || typeof a !== "object" || typeof b !== "object") return false;
   return a.kind === b.kind && a.id === b.id;
+}
+
+function dispatchDropdownQuery(handle, query) {
+  handle.rootEl.dispatchEvent(new CustomEvent("dropdown:query", { detail: { query } }));
 }
 
 function updateDropdownTriggerLabel(handle) {
@@ -26,7 +30,9 @@ function commitDropdownOption(handle, option) {
   handle.selectedLabel = option.label;
   updateDropdownTriggerLabel(handle);
   closeDropdown(handle, { restoreFocus: true });
-  handle.onSelect(option.value);
+  handle.rootEl.dispatchEvent(
+    new CustomEvent("dropdown:select", { detail: { value: option.value } })
+  );
 }
 
 function buildDropdownOptionItem(handle, option, flatIndex) {
@@ -35,7 +41,7 @@ function buildDropdownOptionItem(handle, option, flatIndex) {
   li.setAttribute("role", "option");
   li.setAttribute(
     "aria-selected",
-    String(handle.isSameValue(option.value, handle.selectedValue))
+    String(isSameDropdownValue(option.value, handle.selectedValue))
   );
   if (flatIndex === handle.activeIndex) {
     li.classList.add("is-active");
@@ -58,7 +64,6 @@ function buildDropdownOptionItem(handle, option, flatIndex) {
 }
 
 export function renderDropdownGroups(handle, groups, { hasSourceItems = true } = {}) {
-  handle.hasSourceItems = hasSourceItems;
   handle.listEl.textContent = "";
   handle.flatOptions = [];
 
@@ -92,7 +97,7 @@ export function renderDropdownGroups(handle, groups, { hasSourceItems = true } =
   }
 
   const selectedIdx = handle.flatOptions.findIndex((opt) =>
-    handle.isSameValue(opt.value, handle.selectedValue)
+    isSameDropdownValue(opt.value, handle.selectedValue)
   );
   handle.activeIndex = selectedIdx >= 0 ? selectedIdx : handle.flatOptions.length > 0 ? 0 : -1;
   syncActiveOptionHighlight(handle, { autoScroll: true });
@@ -112,11 +117,11 @@ export function openDropdown(handle, initialQuery = "") {
     handle.triggerEl.setAttribute("aria-expanded", "true");
   }
   handle.searchInputEl.value = initialQuery;
-  handle.onQueryChange(initialQuery);
+  dispatchDropdownQuery(handle, initialQuery);
   handle.searchInputEl.focus();
 }
 
-export function closeDropdown(handle, { restoreFocus = false } = {}) {
+function closeDropdown(handle, { restoreFocus = false } = {}) {
   if (!handle.isOpen) return;
   handle.isOpen = false;
   handle.popoverEl.hidden = true;
@@ -182,15 +187,11 @@ export function buildSearchableDropdown(container, options = {}) {
     listEl,
     placeholder: options.placeholder ?? "Select an item",
     emptyMessage: options.emptyMessage ?? "No items loaded",
-    isSameValue: options.isSameValue ?? defaultIsSameValue,
-    onQueryChange: options.onQueryChange ?? (() => {}),
-    onSelect: options.onSelect ?? (() => {}),
     flatOptions: [],
     selectedValue: null,
     selectedLabel: null,
     activeIndex: -1,
-    isOpen: false,
-    hasSourceItems: false
+    isOpen: false
   };
 
   triggerEl.addEventListener("click", () => {
@@ -209,7 +210,7 @@ export function buildSearchableDropdown(container, options = {}) {
   });
 
   searchInputEl.addEventListener("input", () => {
-    handle.onQueryChange(searchInputEl.value);
+    dispatchDropdownQuery(handle, searchInputEl.value);
   });
 
   searchInputEl.addEventListener("keydown", (e) => {

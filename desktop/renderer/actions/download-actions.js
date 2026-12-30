@@ -95,7 +95,7 @@ export function syncDownloadDropdownSelection() {
   }
 }
 
-export async function scanCourseRuleDirectories(courseId) {
+async function scanCourseRuleDirectories(courseId) {
   const dirs = collectCourseRuleDirectories(courseId, appState.rules);
   const nextMap = new Map();
 
@@ -109,7 +109,7 @@ export async function scanCourseRuleDirectories(courseId) {
   appState.download.filesByDir = nextMap;
 }
 
-export async function scanSingleRuleDirectory(rule) {
+async function scanSingleRuleDirectory(rule) {
   const nextMap = new Map();
   if (isRuleComplete(rule)) {
     const files = await window.qh.fs.listFiles(rule.folderPath);

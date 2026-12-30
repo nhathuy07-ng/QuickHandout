@@ -6,7 +6,7 @@ const ICON_PATHS = {
   spinner: ["M8 2a6 6 0 1 0 6 6"]
 };
 
-export function renderSvgIconPaths(svgEl, iconName) {
+function renderSvgIconPaths(svgEl, iconName) {
   if (!svgEl) return;
   svgEl.textContent = "";
   for (const d of ICON_PATHS[iconName] ?? []) {

@@ -23,8 +23,6 @@ export const appState = {
     screen: "list", // "list" | "editor" | "import"
     listSearchQuery: "",
     editor: {
-      mode: "create", // "create" | "edit"
-      editingRuleId: null,
       selectedCourseId: null,
       folderPath: null,
       folderName: null,
@@ -33,8 +31,7 @@ export const appState = {
     },
     importReview: {
       pendingRules: [],
-      stagedByRuleId: new Map(), // Map<string, { action: "pick" | "keep-null" | "remove", dir: { path, name } | null }>
-      eraseExisting: false
+      stagedByRuleId: new Map() // Map<string, { action: "pick" | "keep-null" | "remove", dir: { path, name } | null }>
     }
   },
 

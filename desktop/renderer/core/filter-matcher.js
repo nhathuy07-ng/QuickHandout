@@ -1,4 +1,5 @@
 export const FILTER_TYPE_LABELS = {
+  allFiles: "All course files",
   startsWith: "Starts with",
   endsWith: "Ends with",
   contains: "Contains",
@@ -8,6 +9,10 @@ export const FILTER_TYPE_LABELS = {
 export function validateFilter(filterType, filterValue) {
   if (!(filterType in FILTER_TYPE_LABELS)) {
     return { valid: false, regex: null, error: "Invalid rule type." };
+  }
+
+  if (filterType === "allFiles") {
+    return {valid: true, regex: null, error: null}
   }
 
   if (typeof filterValue !== "string" || filterValue.trim().length === 0) {
@@ -40,6 +45,10 @@ export function testFilterMatch(rule, filename) {
 
   if (rule.filterType === "regex") {
     return validation.regex.test(filename);
+  }
+
+  if (rule.filterType === "allFiles") {
+    return true
   }
 
   const hay = filename.toLowerCase();

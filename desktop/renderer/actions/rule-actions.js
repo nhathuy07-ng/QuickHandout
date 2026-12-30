@@ -94,7 +94,6 @@ export function syncEditorCourseDropdown() {
 }
 
 function resetEditorDraftState() {
-  appState.organize.editor.editingRuleId = null;
   appState.organize.editor.selectedCourseId = null;
   appState.organize.editor.folderPath = null;
   appState.organize.editor.folderName = null;
@@ -166,7 +165,6 @@ export async function pickRuleEditorFolder() {
 
 export function openCreateRuleScreen() {
   resetEditorDraftState();
-  appState.organize.editor.mode = "create";
   populateEditorForCreate(appState.ui.ruleEditor);
   renderRuleEditorPreviewMessage(
     appState.ui.ruleEditor,
@@ -177,8 +175,6 @@ export function openCreateRuleScreen() {
 
 export function openEditRuleScreen(rule) {
   resetEditorDraftState();
-  appState.organize.editor.mode = "edit";
-  appState.organize.editor.editingRuleId = rule.id;
   appState.organize.editor.selectedCourseId = rule.courseId;
   appState.organize.editor.folderPath = rule.folderPath ?? null;
   appState.organize.editor.folderName = rule.folderName ?? null;

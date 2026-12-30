@@ -95,11 +95,6 @@ async function downloadDefault({ fileApiUrl, title }) {
   return streamDownload(meta, title || "download", app.getPath("downloads"));
 }
 
-async function openFile(filePath) {
-  if (typeof filePath !== "string" || !filePath) return "Invalid file path.";
-  return shell.openPath(filePath);
-}
-
 async function openFileInDir(dirPath, filename) {
   try {
     const targetPath = resolvePathInsideDir(dirPath, filename);
@@ -109,19 +104,11 @@ async function openFileInDir(dirPath, filename) {
   }
 }
 
-function showInFolder(filePath) {
-  if (typeof filePath === "string" && filePath) {
-    shell.showItemInFolder(filePath);
-  }
-}
-
 module.exports = {
   pickDirectory,
   dirExists,
   listFiles,
   downloadToDir,
   downloadDefault,
-  openFile,
-  openFileInDir,
-  showInFolder
+  openFileInDir
 };

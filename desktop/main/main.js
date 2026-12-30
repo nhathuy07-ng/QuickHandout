@@ -15,6 +15,8 @@ app.setPath(
   })
 );
 
+
+
 const auth = require("./auth");
 const canvasApi = require("./canvas-api");
 const fsOps = require("./fs");
@@ -41,6 +43,11 @@ function createMainWindow() {
   mainWindow.on("closed", () => {
     mainWindow = null;
   });
+
+mainWindow.webContents.openDevTools()
+
+
+
 }
 
 function registerIpc() {
@@ -61,11 +68,9 @@ function registerIpc() {
   ipcMain.handle("fs:listFiles", (_event, dirPath) => fsOps.listFiles(dirPath));
   ipcMain.handle("fs:downloadToDir", (_event, payload) => fsOps.downloadToDir(payload));
   ipcMain.handle("fs:downloadDefault", (_event, payload) => fsOps.downloadDefault(payload));
-  ipcMain.handle("fs:openFile", (_event, filePath) => fsOps.openFile(filePath));
   ipcMain.handle("fs:openFileInDir", (_event, dirPath, filename) =>
     fsOps.openFileInDir(dirPath, filename)
   );
-  ipcMain.handle("fs:showInFolder", (_event, filePath) => fsOps.showInFolder(filePath));
 
   ipcMain.handle("external:openUrl", (_event, url) => shell.openExternal(assertHttpUrl(url)));
 }

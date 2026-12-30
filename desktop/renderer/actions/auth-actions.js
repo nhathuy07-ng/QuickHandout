@@ -29,7 +29,7 @@ export function switchActiveTab(tabName) {
   renderActiveTabSelection(appState.ui.shell, tabName);
 }
 
-export async function reloadRulesFromStore() {
+async function reloadRulesFromStore() {
   appState.rules = await window.qh.store.getRules();
   renderOrganizeRulesList();
   await syncDownloadTabAfterRuleChange();

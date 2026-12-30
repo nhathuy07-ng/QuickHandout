@@ -103,16 +103,18 @@ export function buildDownloadTabUi(containerEl) {
   const dropdown = buildSearchableDropdown(dropdownSlotEl, {
     placeholder: "Select a course or save rule",
     searchPlaceholder: "Search courses or save rules…",
-    emptyMessage: "No courses or rules loaded.",
-    onQueryChange: (query) => {
-      filterDownloadDropdownOptions(query);
-    },
-    onSelect: (selected) => {
-      if (selected?.kind === "rule") {
-        selectRuleForDownload(selected.id);
-      } else if (selected?.kind === "course") {
-        selectCourseForDownload(selected.id);
-      }
+    emptyMessage: "No courses or rules loaded."
+  });
+
+  dropdown.rootEl.addEventListener("dropdown:query", (e) => {
+    filterDownloadDropdownOptions(e.detail.query);
+  });
+  dropdown.rootEl.addEventListener("dropdown:select", (e) => {
+    const selected = e.detail.value;
+    if (selected?.kind === "rule") {
+      selectRuleForDownload(selected.id);
+    } else if (selected?.kind === "course") {
+      selectCourseForDownload(selected.id);
     }
   });
 

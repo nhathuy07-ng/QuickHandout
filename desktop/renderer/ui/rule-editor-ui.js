@@ -73,7 +73,7 @@ export function populateEditorForEdit(editorUi, rule, selectedCourseLabel) {
   );
 }
 
-export function readRuleEditorFormFields(editorUi) {
+function readRuleEditorFormFields(editorUi) {
   return {
     name: editorUi.nameInputEl.value,
     filterType: editorUi.typeSelectEl.value,
@@ -178,14 +178,16 @@ export function buildRuleEditorUi(containerEl) {
   const courseDropdown = buildSearchableDropdown(courseSlotEl, {
     placeholder: "Select a course",
     searchPlaceholder: "Search courses by name, code, or ID…",
-    emptyMessage: "No courses loaded",
-    onQueryChange: (query) => {
-      filterEditorCourseDropdownOptions(query);
-    },
-    onSelect: (selected) => {
-      if (selected?.kind === "course") {
-        selectRuleEditorCourse(selected.id);
-      }
+    emptyMessage: "No courses loaded"
+  });
+
+  courseDropdown.rootEl.addEventListener("dropdown:query", (e) => {
+    filterEditorCourseDropdownOptions(e.detail.query);
+  });
+  courseDropdown.rootEl.addEventListener("dropdown:select", (e) => {
+    const selected = e.detail.value;
+    if (selected?.kind === "course") {
+      selectRuleEditorCourse(selected.id);
     }
   });
 

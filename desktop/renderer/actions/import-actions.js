@@ -14,7 +14,6 @@ import { persistAndSyncRules, showOrganizeScreen } from "./rule-actions.js";
 function resetImportReviewState() {
   appState.organize.importReview.pendingRules = [];
   appState.organize.importReview.stagedByRuleId = new Map();
-  appState.organize.importReview.eraseExisting = false;
 }
 
 export async function startImportFromFile(file) {
@@ -33,7 +32,6 @@ export async function startImportFromFile(file) {
   );
   appState.organize.importReview.pendingRules = pendingRules;
   appState.organize.importReview.stagedByRuleId = stagedByRuleId;
-  appState.organize.importReview.eraseExisting = false;
 
   const reviewItems = prepareReviewRuleItems(
     pendingRules,
