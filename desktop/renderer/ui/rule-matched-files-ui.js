@@ -59,19 +59,19 @@ export function createRuleMatchedFileSectionElement(moduleName, rule, isComplete
     if (file.url) {
       if (isComplete && existsOnDisk) {
         actionButtons.push(
-          buildIconButton("update", "Re-download", (btnEl) => {
+          buildIconButton("download", "", (btnEl) => {
             redownloadFileWithRule(file, rule, btnEl);
           })
         );
       } else if (isComplete) {
         actionButtons.push(
-          buildIconButton("download", "Download", (btnEl) => {
+          buildIconButton("download", "", (btnEl) => {
             downloadFileWithRule(file, rule, btnEl);
           })
         );
       } else {
         actionButtons.push(
-          buildIconButton("download", "Download", (btnEl) => {
+          buildIconButton("download", "", (btnEl) => {
             downloadUnorganizedFile(file, btnEl);
           })
         );

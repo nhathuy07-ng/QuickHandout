@@ -35,8 +35,8 @@ export function createCourseFileSectionElement(moduleName, rowEntries) {
       if (file.url) {
         const isRedownload = ruleEntries.length > 0 && allExistOnDisk;
         const downloadBtn = buildIconButton(
-          isRedownload ? "update" : "download",
-          isRedownload ? "Re-download" : "Download",
+          isRedownload ? "download" : "download",
+          isRedownload ? "" : "",
           (btnEl) => {
             handleCourseFileDownloadClick(file, ruleEntries, btnEl);
           }
