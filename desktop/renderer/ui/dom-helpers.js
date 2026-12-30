@@ -50,11 +50,29 @@ export function setButtonLoading(btn, isLoading) {
   renderSvgIconPaths(svg, iconName);
 }
 
-export function buildEmptyStateBox(message, { large = true } = {}) {
+export function buildEmptyStateBox(message = "", { large = true, loading = false } = {}) {
   const box = document.createElement("div");
   box.className = large ? "empty-state empty-state-lg" : "empty-state";
-  box.textContent = message;
+  if (loading) {
+    box.classList.add("is-loading");
+    box.setAttribute("role", "status");
+    box.setAttribute("aria-busy", "true");
+    const spinnerEl = buildSvgIcon("spinner");
+    spinnerEl.classList.add("empty-state-spinner");
+    box.append(spinnerEl);
+  }
+  if (message) {
+    const textEl = document.createElement("span");
+    textEl.textContent = message;
+    box.append(textEl);
+  }
   return box;
+}
+
+export function buildEmphasisElement(text) {
+  const em = document.createElement("em");
+  em.textContent = text;
+  return em;
 }
 
 export function downloadJsonBlob(filename, data) {

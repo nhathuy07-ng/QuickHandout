@@ -18,7 +18,7 @@ import {
 import { filterRulesByQuery, formatRuleCondition } from "../core/rules-model.js";
 import { appState } from "../state/app-state.js";
 import { createCourseFileSectionElement } from "../ui/course-files-view-ui.js";
-import { setButtonLoading } from "../ui/dom-helpers.js";
+import { buildEmphasisElement, setButtonLoading } from "../ui/dom-helpers.js";
 import {
   addSectionsToFileList,
   renderDownloadLoadingFilesState,
@@ -39,13 +39,7 @@ import {
   createDropdownSection,
   setDropdownSelection
 } from "../ui/searchable-dropdown-ui.js";
-import {
-  clearStatusBar,
-  showSavedBatchStatus,
-  showSavedFileStatus,
-  showStatusLoading,
-  showStatusText
-} from "../ui/status-bar-ui.js";
+import { spawnError, spawnSuccess } from "../ui/toast-ui.js";
 import { refreshImportReviewCourseNames } from "./import-actions.js";
 import { refreshMissingFoldersPopupCourseNames } from "./missing-folders-actions.js";
 import {
@@ -60,11 +54,7 @@ export function openExternalCanvasUrl(url) {
 export async function openSavedOrganizedFile(dirPath, filename) {
   const err = await window.qh.fs.openFileInDir(dirPath, filename);
   if (err) {
-    showStatusText(
-      appState.ui.downloadTab.statusBar,
-      `Could not open file: ${err}`,
-      "error"
-    );
+    spawnError(`Could not open file: ${err}`);
   }
 }
 
@@ -300,8 +290,7 @@ export async function selectCourseForDownload(courseId) {
   appState.download.searchQuery = "";
 
   syncDownloadDropdownSelection();
-  renderDownloadLoadingFilesState(downloadUi);
-  showStatusLoading(downloadUi.statusBar, "Loading files…");
+  renderDownloadLoadingFilesState(downloadUi, "Loading files…");
 
   try {
     const [modules] = await Promise.all([
@@ -312,10 +301,10 @@ export async function selectCourseForDownload(courseId) {
 
     appState.download.modules = modules;
     renderSelectedCourseFiles(courseId);
-    clearStatusBar(downloadUi.statusBar);
   } catch (err) {
     if (loadId !== appState.download.activeLoadId) return;
-    showStatusText(downloadUi.statusBar, getErrorMessage(err), "error");
+    renderSelectedCourseFiles(courseId);
+    spawnError(getErrorMessage(err));
   }
 }
 
@@ -333,8 +322,7 @@ export async function selectRuleForDownload(ruleId) {
   appState.download.searchQuery = "";
 
   syncDownloadDropdownSelection();
-  renderDownloadLoadingFilesState(downloadUi);
-  showStatusLoading(downloadUi.statusBar, "Loading files…");
+  renderDownloadLoadingFilesState(downloadUi, "Loading files…");
 
   try {
     const [modules] = await Promise.all([
@@ -345,10 +333,10 @@ export async function selectRuleForDownload(ruleId) {
 
     appState.download.modules = modules;
     renderSelectedRuleMatchedFiles(rule);
-    clearStatusBar(downloadUi.statusBar);
   } catch (err) {
     if (loadId !== appState.download.activeLoadId) return;
-    showStatusText(downloadUi.statusBar, getErrorMessage(err), "error");
+    renderSelectedRuleMatchedFiles(rule);
+    spawnError(getErrorMessage(err));
   }
 }
 
@@ -358,18 +346,16 @@ export function updateDownloadSearchQuery(nextQuery) {
 }
 
 export async function downloadUnorganizedFile(file, btnEl) {
-  const { statusBar } = appState.ui.downloadTab;
   setButtonLoading(btnEl, true);
-  showStatusLoading(statusBar, `Downloading ${file.title}…`);
 
   try {
     const res = await window.qh.fs.downloadDefault({
       fileApiUrl: file.url,
       title: file.title
     });
-    showStatusText(statusBar, `Downloaded: ${res.filename}`, "success");
+    spawnSuccess(`Downloaded: ${res.filename}`);
   } catch (err) {
-    showStatusText(statusBar, getErrorMessage(err), "error");
+    spawnError(getErrorMessage(err));
   } finally {
     setButtonLoading(btnEl, false);
   }
@@ -381,9 +367,7 @@ export async function downloadFileWithRule(file, rule, btnEl) {
     return;
   }
 
-  const { statusBar } = appState.ui.downloadTab;
   setButtonLoading(btnEl, true);
-  showStatusLoading(statusBar, `Downloading ${file.title}…`);
 
   try {
     const res = await window.qh.fs.downloadToDir({
@@ -391,27 +375,29 @@ export async function downloadFileWithRule(file, rule, btnEl) {
       title: file.title,
       dirPath: rule.folderPath
     });
-    showSavedFileStatus(statusBar, res.filename, rule.name);
+    spawnSuccess([
+      "Saved ",
+      buildEmphasisElement(res.filename),
+      " to ",
+      buildEmphasisElement(rule.name)
+    ]);
     await rescanActiveDownloadDirectories();
     renderActiveDownloadView();
   } catch (err) {
-    showStatusText(statusBar, getErrorMessage(err), "error");
+    spawnError(getErrorMessage(err));
   } finally {
     setButtonLoading(btnEl, false);
   }
 }
 
 export async function redownloadFileWithRule(file, rule, btnEl) {
-  const { statusBar } = appState.ui.downloadTab;
   const targetLabel = rule.folderName || rule.folderPath;
   const confirmed = window.confirm(`Overwrite "${file.title}" in "${targetLabel}"?`);
   if (!confirmed) {
-    showStatusText(statusBar, `Skipped: ${file.title}`, "neutral");
     return;
   }
 
   setButtonLoading(btnEl, true);
-  showStatusLoading(statusBar, `Re-downloading ${file.title}…`);
 
   try {
     const res = await window.qh.fs.downloadToDir({
@@ -419,11 +405,16 @@ export async function redownloadFileWithRule(file, rule, btnEl) {
       title: file.title,
       dirPath: rule.folderPath
     });
-    showSavedFileStatus(statusBar, res.filename, rule.name);
+    spawnSuccess([
+      "Saved ",
+      buildEmphasisElement(res.filename),
+      " to ",
+      buildEmphasisElement(rule.name)
+    ]);
     await rescanActiveDownloadDirectories();
     renderActiveDownloadView();
   } catch (err) {
-    showStatusText(statusBar, getErrorMessage(err), "error");
+    spawnError(getErrorMessage(err));
   } finally {
     setButtonLoading(btnEl, false);
   }
@@ -505,10 +496,6 @@ async function runRuleBatchDownload(rule, files) {
   try {
     for (let i = 0; i < files.length; i++) {
       const file = files[i];
-      showStatusLoading(
-        downloadUi.statusBar,
-        `Downloading ${i + 1}/${files.length}: ${file.title}…`
-      );
       try {
         await window.qh.fs.downloadToDir({
           fileApiUrl: file.url,
@@ -523,17 +510,12 @@ async function runRuleBatchDownload(rule, files) {
 
     await scanSingleRuleDirectory(rule);
     if (failed === 0) {
-      showSavedBatchStatus(
-        downloadUi.statusBar,
-        pluralize(succeeded, "file"),
-        rule.name
-      );
+      spawnSuccess([
+        `Saved ${pluralize(succeeded, "file")} to `,
+        buildEmphasisElement(rule.name)
+      ]);
     } else {
-      showStatusText(
-        downloadUi.statusBar,
-        `Downloaded ${succeeded}/${files.length} files (${failed} failed).`,
-        "error"
-      );
+      spawnError(`Downloaded ${succeeded}/${files.length} files (${failed} failed).`);
     }
   } finally {
     appState.download.isBatchRunning = false;
@@ -575,7 +557,11 @@ export async function refreshCoursesAndSelection() {
   const downloadUi = appState.ui.downloadTab;
   appState.download.isLoadingCourses = true;
   updateDownloadControlsDisabled(downloadUi, appState.download);
-  showStatusLoading(downloadUi.statusBar, "Loading courses…");
+  if (!appState.download.selection) {
+    renderDownloadLoadingFilesState(downloadUi, "Loading courses…", {
+      showSearch: false
+    });
+  }
 
   let loadedCourses = false;
   try {
@@ -591,9 +577,11 @@ export async function refreshCoursesAndSelection() {
     syncEditorCourseDropdown();
     refreshImportReviewCourseNames();
     refreshMissingFoldersPopupCourseNames();
-    clearStatusBar(downloadUi.statusBar);
   } catch (err) {
-    showStatusText(downloadUi.statusBar, getErrorMessage(err), "error");
+    if (!appState.download.selection) {
+      renderActiveDownloadView();
+    }
+    spawnError(getErrorMessage(err));
   } finally {
     appState.download.isLoadingCourses = false;
     updateDownloadControlsDisabled(downloadUi, appState.download);

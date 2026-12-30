@@ -24,5 +24,8 @@ contextBridge.exposeInMainWorld("qh", {
   },
   external: {
     openUrl: (url) => ipcRenderer.invoke("external:openUrl", url)
+  },
+  net: {
+    isOnline: () => ipcRenderer.invoke("net:isOnline")
   }
 });

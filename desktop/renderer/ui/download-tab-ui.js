@@ -12,7 +12,6 @@ import {
   closeRuleActionPopover
 } from "./rule-action-popover-ui.js";
 import { buildSearchableDropdown, setDropdownDisabled } from "./searchable-dropdown-ui.js";
-import { buildStatusBar } from "./status-bar-ui.js";
 
 export function updateDownloadControlsDisabled(downloadUi, { isLoadingCourses, isBatchRunning }) {
   const disabled = Boolean(isLoadingCourses || isBatchRunning);
@@ -32,13 +31,20 @@ export function renderDownloadNoSelectionState(downloadUi) {
   );
 }
 
-export function renderDownloadLoadingFilesState(downloadUi) {
+export function renderDownloadLoadingFilesState(
+  downloadUi,
+  message = "Loading files…",
+  { showSearch = true } = {}
+) {
   closeRuleActionPopover(downloadUi.rulePopover);
-  downloadUi.searchInputEl.value = "";
-  downloadUi.searchInputEl.hidden = false;
+  if (showSearch) {
+    downloadUi.searchInputEl.value = "";
+  }
+  downloadUi.searchInputEl.hidden = !showSearch;
   downloadUi.batchBarEl.hidden = true;
   downloadUi.counterLineEl.hidden = true;
   downloadUi.listAreaEl.textContent = "";
+  downloadUi.listAreaEl.append(buildEmptyStateBox(message, { loading: true }));
 }
 
 export function addSectionsToFileList(
@@ -108,9 +114,7 @@ export function buildDownloadTabUi(containerEl) {
   counterLineEl.className = "list-counter";
   counterLineEl.hidden = true;
 
-  containerEl.append(toolbarEl);
-  const statusBar = buildStatusBar(containerEl);
-  containerEl.append(searchInputEl,batchBarEl, listAreaEl, counterLineEl);
+  containerEl.append(toolbarEl, searchInputEl, batchBarEl, listAreaEl, counterLineEl);
   const rulePopover = buildRuleActionPopoverUi(containerEl);
 
   listAreaEl.addEventListener(
@@ -143,7 +147,6 @@ export function buildDownloadTabUi(containerEl) {
     containerEl,
     refreshBtnEl,
     signOutBtnEl,
-    statusBar,
     batchBarEl,
     searchInputEl,
     listAreaEl,

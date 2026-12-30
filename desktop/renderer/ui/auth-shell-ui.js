@@ -1,12 +1,8 @@
 import {
-  dismissInsecureStorageBanner,
+  handleNetworkConnectivityChange,
   submitSignIn,
   switchActiveTab
 } from "../actions/auth-actions.js";
-
-export function renderInsecureBanner(shellUi, visible) {
-  shellUi.insecureBannerEl.hidden = !visible;
-}
 
 export function renderSignedOutScreen(shellUi, defaultBaseUrl) {
   shellUi.appShellEl.hidden = true;
@@ -42,8 +38,6 @@ export function renderActiveTabSelection(shellUi, activeTabName) {
 
 export function bindAuthShellUi() {
   const shellUi = {
-    insecureBannerEl: document.getElementById("insecure-banner"),
-    insecureBannerCloseEl: document.getElementById("insecure-banner-close"),
     authScreenEl: document.getElementById("auth-screen"),
     authFormEl: document.getElementById("auth-form"),
     canvasUrlInputEl: document.getElementById("canvas-url-input"),
@@ -57,10 +51,6 @@ export function bindAuthShellUi() {
     }
   };
 
-  shellUi.insecureBannerCloseEl.addEventListener("click", () => {
-    dismissInsecureStorageBanner();
-  });
-
   shellUi.authFormEl.addEventListener("submit", (e) => {
     e.preventDefault();
     submitSignIn(shellUi.canvasUrlInputEl.value);
@@ -72,6 +62,14 @@ export function bindAuthShellUi() {
       switchActiveTab(tabName);
     });
   }
+
+  window.addEventListener("offline", () => {
+    handleNetworkConnectivityChange();
+  });
+
+  window.addEventListener("online", () => {
+    handleNetworkConnectivityChange();
+  });
 
   return shellUi;
 }

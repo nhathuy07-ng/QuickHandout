@@ -7,6 +7,7 @@ export const appState = {
   },
   courses: [],
   rules: [],
+  isOnline: true,
   activeTab: "download", // "download" | "organize"
 
   download: {

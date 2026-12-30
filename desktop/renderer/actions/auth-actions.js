@@ -2,12 +2,12 @@ import { getErrorMessage } from "../core/formatters.js";
 import { appState } from "../state/app-state.js";
 import {
   renderActiveTabSelection,
-  renderInsecureBanner,
   renderSignedInShell,
   renderSignedOutScreen,
   setSignInFormBusy,
   showSignInFormError
 } from "../ui/auth-shell-ui.js";
+import { spawnSuccess, spawnWarn } from "../ui/toast-ui.js";
 import {
   refreshCoursesAndSelection,
   renderActiveDownloadView,
@@ -20,13 +20,35 @@ import {
 } from "./missing-folders-actions.js";
 import { renderOrganizeRulesList } from "./rule-actions.js";
 
-export function dismissInsecureStorageBanner() {
-  renderInsecureBanner(appState.ui.shell, false);
-}
-
 export function switchActiveTab(tabName) {
   appState.activeTab = tabName;
   renderActiveTabSelection(appState.ui.shell, tabName);
+}
+
+export async function handleNetworkConnectivityChange() {
+  const online = await window.qh.net.isOnline();
+  const wasOnline = appState.isOnline;
+  appState.isOnline = online;
+
+  if (!appState.auth.signedIn || online === wasOnline) return;
+
+  if (!online) {
+    spawnWarn("Connection lost.", {
+      action: {
+        label: "Downloads",
+        onClick: () => {}
+      }
+    });
+  } else {
+    spawnSuccess("Connection restored.", {
+      action: {
+        label: "Course files",
+        onClick: () => {
+          switchActiveTab("download");
+        }
+      }
+    });
+  }
 }
 
 async function reloadRulesFromStore() {
@@ -43,10 +65,22 @@ async function bootstrapSignedInSession() {
 
 async function applyAuthStatus(status) {
   appState.auth = { ...status };
-  renderInsecureBanner(appState.ui.shell, status.insecureStorage);
 
   if (status.signedIn) {
     renderSignedInShell(appState.ui.shell);
+    if (status.insecureStorage) {
+      spawnWarn(
+        "OS keychain encryption is unavailable. Your Canvas session is stored unencrypted on disk."
+      );
+    }
+    if (!appState.isOnline) {
+      spawnWarn("Connection lost.", {
+        action: {
+          label: "Downloads",
+          onClick: () => {}
+        }
+      });
+    }
     await bootstrapSignedInSession();
     return;
   }
@@ -66,6 +100,7 @@ export async function submitSignIn(rawCanvasUrl) {
       showSignInFormError(shellUi, result.error || "Sign-in failed.");
       return;
     }
+    appState.isOnline = await window.qh.net.isOnline();
     const status = await window.qh.auth.getStatus();
     await applyAuthStatus(status);
   } catch (err) {
@@ -93,6 +128,7 @@ export async function signOutUser() {
 export async function initializeAuthSession() {
   renderActiveDownloadView();
   renderOrganizeRulesList();
+  appState.isOnline = await window.qh.net.isOnline();
   const status = await window.qh.auth.getStatus();
   await applyAuthStatus(status);
 }

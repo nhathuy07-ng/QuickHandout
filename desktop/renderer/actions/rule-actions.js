@@ -171,7 +171,7 @@ async function loadEditorPreviewFilesForCourse(courseId) {
   const editorUi = appState.ui.ruleEditor;
   const loadId = ++appState.organize.editor.previewLoadId;
   appState.organize.editor.previewFiles = [];
-  renderRuleEditorPreviewMessage(editorUi, "Loading files…");
+  renderRuleEditorPreviewMessage(editorUi, "Loading files…", { loading: true });
 
   try {
     const modules = await window.qh.canvas.getCourseFileModules(courseId);

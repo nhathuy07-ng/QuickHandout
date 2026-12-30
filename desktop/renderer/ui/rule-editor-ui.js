@@ -8,6 +8,7 @@ import {
   updateRuleEditorFilterPreview
 } from "../actions/rule-actions.js";
 import { FILTER_TYPE_LABELS } from "../core/filter-matcher.js";
+import { buildSvgIcon } from "./dom-helpers.js";
 import { buildSearchableDropdown, setDropdownSelection } from "./searchable-dropdown-ui.js";
 
 export function showRuleEditorError(editorUi, message) {
@@ -20,13 +21,27 @@ export function updateRuleEditorFolderDisplay(editorUi, folderPath) {
   editorUi.pickedFolderLabelEl.title = folderPath || "";
 }
 
-export function renderRuleEditorPreviewMessage(editorUi, message, { isError = false } = {}) {
+export function renderRuleEditorPreviewMessage(
+  editorUi,
+  message,
+  { isError = false, loading = false } = {}
+) {
   editorUi.previewListEl.textContent = "";
   editorUi.previewHeadingEl.textContent = "Matching preview";
 
   const li = document.createElement("li");
   li.className = isError ? "preview-empty is-error" : "preview-empty";
-  li.textContent = message;
+  if (loading) {
+    li.classList.add("is-loading");
+    const spinnerEl = buildSvgIcon("spinner");
+    spinnerEl.classList.add("empty-state-spinner");
+    li.append(spinnerEl);
+  }
+  if (message) {
+    const textEl = document.createElement("span");
+    textEl.textContent = message;
+    li.append(textEl);
+  }
   editorUi.previewListEl.append(li);
 }
 

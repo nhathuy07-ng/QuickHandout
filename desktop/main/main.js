@@ -1,6 +1,6 @@
 const os = require("node:os");
 const path = require("node:path");
-const { app, BrowserWindow, ipcMain, Menu, shell } = require("electron");
+const { app, BrowserWindow, ipcMain, Menu, net, shell } = require("electron");
 const { resolvePinnedUserDataPath } = require("./helpers/file-paths");
 const { assertHttpUrl } = require("./helpers/url-utils");
 
@@ -73,6 +73,7 @@ function registerIpc() {
   );
 
   ipcMain.handle("external:openUrl", (_event, url) => shell.openExternal(assertHttpUrl(url)));
+  ipcMain.handle("net:isOnline", () => net.isOnline());
 }
 
 app.whenReady().then(async () => {
