@@ -50,7 +50,7 @@ export function populateEditorForCreate(editorUi) {
   editorUi.formTitleEl.textContent = "New rule";
   editorUi.submitBtnEl.textContent = "Add rule";
   editorUi.nameInputEl.value = "";
-  editorUi.typeSelectEl.value = "startsWith";
+  editorUi.typeSelectEl.value = "allFiles";
   editorUi.valueInputEl.value = "";
   updateRuleEditorFolderDisplay(editorUi, null);
   showRuleEditorError(editorUi, null);
