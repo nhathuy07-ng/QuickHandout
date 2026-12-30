@@ -4,10 +4,10 @@ const test = require("node:test");
 test("rules-model handles CRUD, validation, search, export, import, and missing-folder fixes", async () => {
   const {
     applyMissingFolderFixesToRules,
-    buildDownloadDropdownGroups,
     createRuleInList,
     deduplicateRuleName,
     filterRulesByQuery,
+    formatRuleCondition,
     mergeImportedRules,
     parseImportedRulesJson,
     removeRuleFromList,
@@ -89,11 +89,7 @@ test("rules-model handles CRUD, validation, search, export, import, and missing-
   const courses = [{ id: 10, name: "Operating Systems", course_code: "CS-401" }];
   assert.equal(filterRulesByQuery(updated.nextRules, courses, "operating").length, 2);
   assert.equal(filterRulesByQuery(updated.nextRules, courses, "starts with").length, 1);
-
-  const dropdownGroups = buildDownloadDropdownGroups(courses, updated.nextRules, "");
-  assert.equal(dropdownGroups.length, 2);
-  assert.equal(dropdownGroups[0].heading, "Courses");
-  assert.equal(dropdownGroups[1].heading, "Save rules");
+  assert.equal(formatRuleCondition(updated.rule), 'Contains: "Deck"');
 
   // Export omits folderPath/folderName; import restores pending rules with null folders
   const exported = serializeRulesForExport(updated.nextRules);
@@ -126,61 +122,4 @@ test("rules-model handles CRUD, validation, search, export, import, and missing-
   assert.equal(fixed[1].folderPath, "/new/dir");
 
   assert.equal(removeRuleFromList(fixed[0].id, fixed).length, 1);
-});
-
-test("prepareRuleListViewData, prepareReviewRuleItems, and computeRulePreviewData build pure view models", async () => {
-  const {
-    computeRulePreviewData,
-    prepareReviewRuleItems,
-    prepareRuleListViewData
-  } = await import("../renderer/core/rules-model.js");
-
-  const courses = [{ id: 10, name: "Operating Systems", course_code: "CS-401" }];
-  const rules = [
-    {
-      id: "r1",
-      name: "Slides",
-      courseId: 10,
-      filterType: "endsWith",
-      filterValue: ".pdf",
-      folderPath: "/tmp/slides"
-    },
-    {
-      id: "r2",
-      name: "Unset Rule",
-      courseId: 99,
-      filterType: "startsWith",
-      filterValue: "Lab",
-      folderPath: null
-    }
-  ];
-
-  const listView = prepareRuleListViewData(rules, courses, "");
-  assert.equal(listView.items.length, 2);
-  assert.equal(listView.items[0].titleText, "Slides — Operating Systems");
-  assert.equal(listView.items[0].isComplete, true);
-  assert.equal(listView.items[1].folderText, "Incomplete (no folder)");
-  assert.equal(listView.counterText, "2 rules");
-
-  const reviewItems = prepareReviewRuleItems(
-    rules,
-    courses,
-    new Map([["r1", { action: "remove", dir: null }]])
-  );
-  assert.equal(reviewItems[0].entry.action, "remove");
-  assert.equal(reviewItems[1].entry.action, "keep-null");
-
-  const previewValid = computeRulePreviewData(
-    [{ title: "Lec1.pdf" }, { title: "Notes.txt" }],
-    "endsWith",
-    ".pdf"
-  );
-  assert.equal(previewValid.headingText, "Matching preview (1/2)");
-  assert.equal(previewValid.formError, null);
-  assert.equal(previewValid.rows[0].isMatch, true);
-  assert.equal(previewValid.rows[1].isMatch, false);
-
-  const previewInvalid = computeRulePreviewData([{ title: "Lec1.pdf" }], "regex", "[bad");
-  assert.equal(previewInvalid.headingText, "Matching preview");
-  assert.equal(Boolean(previewInvalid.formError), true);
 });

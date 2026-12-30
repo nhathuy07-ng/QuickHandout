@@ -203,3 +203,47 @@ test("no desktop module returns a function directly and no UI builder returns fu
     `UI builder returned object contains function properties:\n${handleFnViolations.join("\n")}`
   );
 });
+
+test("UI modules do not import domain models, app state, or IPC/data fetching", async () => {
+  const uiFiles = await walkJsFiles(path.join(rendererRoot, "ui"));
+  const forbiddenImports = [
+    "../core/courses-model.js",
+    "../core/rules-model.js",
+    "../core/formatters.js",
+    "../state/app-state.js"
+  ];
+  const violations = [];
+
+  for (const file of uiFiles) {
+    const rel = path.relative(desktopRoot, file);
+    const src = await fsp.readFile(file, "utf8");
+
+    if (src.includes("window.qh")) {
+      violations.push(`${rel}: references window.qh directly`);
+    }
+
+    for (const forbidden of forbiddenImports) {
+      if (src.includes(forbidden)) {
+        violations.push(`${rel}: imports forbidden module ${forbidden}`);
+      }
+    }
+
+    const filterMatcherImport = src.match(
+      /import\s*\{([^}]+)\}\s*from\s*["']\.\.\/core\/filter-matcher\.js["']/
+    );
+    if (filterMatcherImport) {
+      const names = filterMatcherImport[1]
+        .split(",")
+        .map((n) => n.trim())
+        .filter(Boolean);
+      const disallowed = names.filter((n) => n !== "FILTER_TYPE_LABELS");
+      if (disallowed.length > 0) {
+        violations.push(
+          `${rel}: imports domain functions from filter-matcher.js (${disallowed.join(", ")})`
+        );
+      }
+    }
+  }
+
+  assert.deepEqual(violations, [], `UI purity violations:\n${violations.join("\n")}`);
+});

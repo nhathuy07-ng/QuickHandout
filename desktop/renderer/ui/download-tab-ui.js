@@ -35,15 +35,20 @@ export function renderDownloadLoadingFilesState(downloadUi) {
   downloadUi.listAreaEl.textContent = "";
 }
 
-export function renderDownloadEmptyFilesState(downloadUi, message, { hideBatchBar = true } = {}) {
+export function addSectionsToFileList(
+  downloadUi,
+  sectionEls,
+  { emptyMessage = "", counterText, hideBatchBar = true } = {}
+) {
   if (hideBatchBar) {
     downloadUi.batchBarEl.hidden = true;
   }
   downloadUi.listAreaEl.textContent = "";
-  downloadUi.listAreaEl.append(buildEmptyStateBox(message));
-}
-
-export function updateDownloadCounter(downloadUi, counterText) {
+  if (sectionEls.length === 0) {
+    downloadUi.listAreaEl.append(buildEmptyStateBox(emptyMessage));
+  } else {
+    downloadUi.listAreaEl.append(...sectionEls);
+  }
   downloadUi.counterLineEl.textContent = counterText;
   downloadUi.counterLineEl.hidden = false;
 }

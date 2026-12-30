@@ -1,9 +1,8 @@
 const assert = require("node:assert/strict");
 const test = require("node:test");
 
-test("courses-model formats names, filters courses/modules, and builds dropdown groups", async () => {
+test("courses-model formats names and filters courses/modules", async () => {
   const {
-    buildCourseDropdownGroups,
     collectCourseRuleDirectories,
     filterCoursesByQuery,
     filterModulesBySearchQuery,
@@ -60,49 +59,4 @@ test("courses-model formats names, filters courses/modules, and builds dropdown 
     { id: "d", courseId: 20, folderPath: "/dir/two" }
   ]);
   assert.deepEqual(dirs, ["/dir/one"]);
-
-  const groups = buildCourseDropdownGroups(courses, "cs");
-  assert.equal(groups.length, 1);
-  assert.equal(groups[0].heading, "Courses");
-  assert.deepEqual(groups[0].options[0].value, { kind: "course", id: 10 });
-});
-
-test("prepareCourseModuleRows and prepareRuleMatchedViewData compute row state purely", async () => {
-  const {
-    prepareCourseModuleRows,
-    prepareRuleMatchedViewData
-  } = await import("../renderer/core/courses-model.js");
-
-  const modules = [
-    {
-      id: 1,
-      name: "Week 1",
-      files: [
-        { id: 1, title: "Lecture01.pdf", url: "https://x/1" },
-        { id: 2, title: "Notes.txt", url: "https://x/2" }
-      ]
-    }
-  ];
-  const rule = {
-    id: "r1",
-    name: "PDFs",
-    courseId: 10,
-    filterType: "endsWith",
-    filterValue: ".pdf",
-    folderPath: "/tmp/pdfs"
-  };
-  const filesByDir = new Map([["/tmp/pdfs", new Set(["Lecture01.pdf"])]]);
-
-  const courseRows = prepareCourseModuleRows(10, modules, [rule], filesByDir);
-  assert.equal(courseRows.totalFiles, 2);
-  assert.equal(courseRows.modules[0].rows[0].matchedRule?.id, "r1");
-  assert.equal(courseRows.modules[0].rows[0].existsOnDisk, true);
-  assert.equal(courseRows.modules[0].rows[1].matchedRule, null);
-  assert.equal(courseRows.modules[0].rows[1].existsOnDisk, false);
-
-  const ruleView = prepareRuleMatchedViewData(rule, modules, filesByDir);
-  assert.equal(ruleView.isComplete, true);
-  assert.equal(ruleView.totalFiles, 2);
-  assert.equal(ruleView.missingFiles.length, 1);
-  assert.equal(ruleView.missingFiles[0].title, "Notes.txt");
 });

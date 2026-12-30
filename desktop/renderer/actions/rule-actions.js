@@ -1,12 +1,13 @@
 import {
-  buildCourseDropdownGroups,
+  filterCoursesByQuery,
   formatCourseName
 } from "../core/courses-model.js";
-import { getErrorMessage } from "../core/formatters.js";
+import { isRuleComplete, testFilterMatch, validateFilter } from "../core/filter-matcher.js";
+import { formatRuleListCounter, getErrorMessage } from "../core/formatters.js";
 import {
-  computeRulePreviewData,
   createRuleInList,
-  prepareRuleListViewData,
+  filterRulesByQuery,
+  formatRuleCondition,
   removeRuleFromList,
   serializeRulesForExport,
   updateRuleInList,
@@ -15,18 +16,23 @@ import {
 } from "../core/rules-model.js";
 import { appState } from "../state/app-state.js";
 import { downloadJsonBlob } from "../ui/dom-helpers.js";
-import { renderOrganizeRuleItems } from "../ui/organize-list-ui.js";
+import {
+  addItemsToOrganizeRuleList,
+  createOrganizeRuleElement
+} from "../ui/organize-list-ui.js";
 import { renderOrganizeActiveScreen } from "../ui/organize-tab-ui.js";
 import {
+  addItemsToRulePreviewList,
+  createRulePreviewItemElement,
   populateEditorForCreate,
   populateEditorForEdit,
   renderRuleEditorPreviewMessage,
-  renderRuleEditorPreviewRows,
   showRuleEditorError,
   updateRuleEditorFolderDisplay
 } from "../ui/rule-editor-ui.js";
 import {
-  renderDropdownGroups,
+  addSectionsToDropdown,
+  createDropdownSection,
   setDropdownSelection
 } from "../ui/searchable-dropdown-ui.js";
 import { syncDownloadTabAfterRuleChange } from "./download-actions.js";
@@ -37,12 +43,26 @@ export function showOrganizeScreen(screenName) {
 }
 
 export function renderOrganizeRulesList() {
-  const viewData = prepareRuleListViewData(
-    appState.rules,
-    appState.courses,
-    appState.organize.listSearchQuery
-  );
-  renderOrganizeRuleItems(appState.ui.organizeList, viewData);
+  const allRules = appState.rules;
+  const trimmedQuery = appState.organize.listSearchQuery.trim();
+  const hasQuery = trimmedQuery.length > 0;
+  const visibleRules = filterRulesByQuery(allRules, appState.courses, trimmedQuery);
+
+  const itemEls = visibleRules.map((rule) => {
+    const isComplete = isRuleComplete(rule);
+    return createOrganizeRuleElement({
+      rule,
+      titleText: `${rule.name} — ${formatCourseName(rule.courseId, appState.courses)}`,
+      conditionText: formatRuleCondition(rule),
+      folderText: isComplete ? `Folder: ${rule.folderPath}` : "Incomplete (no folder)",
+      folderTitle: isComplete ? rule.folderPath : "",
+      isComplete
+    });
+  });
+
+  const emptyText = allRules.length === 0 ? "No save rules yet." : "No matching rules.";
+  const counterText = formatRuleListCounter(itemEls.length, allRules.length, hasQuery);
+  addItemsToOrganizeRuleList(appState.ui.organizeList, itemEls, { emptyText, counterText });
 }
 
 export function updateRuleListSearchQuery(nextQuery) {
@@ -69,8 +89,19 @@ export function exportRulesConfig() {
 
 export function filterEditorCourseDropdownOptions(rawQuery = "") {
   const { courseDropdown } = appState.ui.ruleEditor;
-  const groups = buildCourseDropdownGroups(appState.courses, rawQuery);
-  renderDropdownGroups(courseDropdown, groups, {
+  const matchingCourses = filterCoursesByQuery(appState.courses, rawQuery);
+  const sections = [
+    createDropdownSection(
+      courseDropdown,
+      "Courses",
+      matchingCourses.map((course) => ({
+        value: { kind: "course", id: course.id },
+        label: course.name,
+        sublabel: course.course_code || ""
+      }))
+    )
+  ];
+  addSectionsToDropdown(courseDropdown, sections, {
     hasSourceItems: appState.courses.length > 0
   });
 }
@@ -101,7 +132,7 @@ function resetEditorDraftState() {
   appState.organize.editor.previewLoadId++;
 }
 
-function renderCurrentEditorPreview(filterType, filterValue) {
+export function updateRuleEditorFilterPreview(filterType, filterValue) {
   const editorUi = appState.ui.ruleEditor;
   const { selectedCourseId, previewFiles } = appState.organize.editor;
 
@@ -118,8 +149,22 @@ function renderCurrentEditorPreview(filterType, filterValue) {
     return;
   }
 
-  const previewData = computeRulePreviewData(previewFiles, filterType, filterValue);
-  renderRuleEditorPreviewRows(editorUi, previewData);
+  const safeValue = typeof filterValue === "string" ? filterValue : "";
+  const validation = validateFilter(filterType, safeValue);
+  const candidate = { filterType, filterValue: safeValue };
+  const formError = safeValue.length > 0 && !validation.valid ? validation.error : null;
+
+  let matchCount = 0;
+  const itemEls = previewFiles.map((file) => {
+    const isMatch = validation.valid && testFilterMatch(candidate, file.title);
+    if (isMatch) matchCount++;
+    return createRulePreviewItemElement(file.title, isMatch);
+  });
+
+  const headingText = validation.valid
+    ? `Matching preview (${matchCount}/${previewFiles.length})`
+    : "Matching preview";
+  addItemsToRulePreviewList(editorUi, itemEls, { headingText, formError });
 }
 
 async function loadEditorPreviewFilesForCourse(courseId) {
@@ -132,7 +177,7 @@ async function loadEditorPreviewFilesForCourse(courseId) {
     const modules = await window.qh.canvas.getCourseFileModules(courseId);
     if (loadId !== appState.organize.editor.previewLoadId) return;
     appState.organize.editor.previewFiles = modules.flatMap((m) => m.files);
-    renderCurrentEditorPreview(
+    updateRuleEditorFilterPreview(
       editorUi.typeSelectEl.value,
       editorUi.valueInputEl.value
     );
@@ -147,10 +192,6 @@ async function loadEditorPreviewFilesForCourse(courseId) {
 export async function selectRuleEditorCourse(courseId) {
   appState.organize.editor.selectedCourseId = courseId;
   await loadEditorPreviewFilesForCourse(courseId);
-}
-
-export function updateRuleEditorFilterPreview(filterType, filterValue) {
-  renderCurrentEditorPreview(filterType, filterValue);
 }
 
 export async function pickRuleEditorFolder() {

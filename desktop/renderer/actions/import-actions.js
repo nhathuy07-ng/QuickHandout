@@ -1,12 +1,14 @@
+import { formatCourseName } from "../core/courses-model.js";
 import {
+  formatRuleCondition,
   mergeImportedRules,
-  parseImportedRulesJson,
-  prepareReviewRuleItems
+  parseImportedRulesJson
 } from "../core/rules-model.js";
 import { appState } from "../state/app-state.js";
 import { updateFolderReviewRowStatus } from "../ui/folder-review-row-ui.js";
 import {
-  renderImportRulesReview,
+  addItemsToImportReviewList,
+  createImportReviewElement,
   setImportRulesButtonsDisabled
 } from "../ui/import-rules-ui.js";
 import { persistAndSyncRules, showOrganizeScreen } from "./rule-actions.js";
@@ -14,6 +16,19 @@ import { persistAndSyncRules, showOrganizeScreen } from "./rule-actions.js";
 function resetImportReviewState() {
   appState.organize.importReview.pendingRules = [];
   appState.organize.importReview.stagedByRuleId = new Map();
+}
+
+function renderImportReviewList({ resetMode }) {
+  const { pendingRules, stagedByRuleId } = appState.organize.importReview;
+  const itemEls = pendingRules.map((rule) =>
+    createImportReviewElement({
+      rule,
+      titleText: `${rule.name} — ${formatCourseName(rule.courseId, appState.courses)}`,
+      conditionText: formatRuleCondition(rule),
+      entry: stagedByRuleId.get(rule.id) ?? { action: "keep-null", dir: null }
+    })
+  );
+  addItemsToImportReviewList(appState.ui.importRules, itemEls, { resetMode });
 }
 
 export async function startImportFromFile(file) {
@@ -33,24 +48,13 @@ export async function startImportFromFile(file) {
   appState.organize.importReview.pendingRules = pendingRules;
   appState.organize.importReview.stagedByRuleId = stagedByRuleId;
 
-  const reviewItems = prepareReviewRuleItems(
-    pendingRules,
-    appState.courses,
-    stagedByRuleId
-  );
-  renderImportRulesReview(appState.ui.importRules, reviewItems, { resetMode: true });
+  renderImportReviewList({ resetMode: true });
   showOrganizeScreen("import");
 }
 
 export function refreshImportReviewCourseNames() {
   if (appState.organize.screen !== "import") return;
-  const { pendingRules, stagedByRuleId } = appState.organize.importReview;
-  const reviewItems = prepareReviewRuleItems(
-    pendingRules,
-    appState.courses,
-    stagedByRuleId
-  );
-  renderImportRulesReview(appState.ui.importRules, reviewItems, { resetMode: false });
+  renderImportReviewList({ resetMode: false });
 }
 
 export async function pickFolderForImportedRule(ruleId, statusEl, removedLabel) {

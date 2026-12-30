@@ -1,4 +1,4 @@
-export function buildModuleSection(moduleName) {
+export function createModuleSectionElement(moduleName, rowEls) {
   const sectionEl = document.createElement("section");
   sectionEl.className = "module-section";
 
@@ -9,12 +9,17 @@ export function buildModuleSection(moduleName) {
 
   const listEl = document.createElement("ul");
   listEl.className = "module-files";
+  listEl.append(...rowEls);
   sectionEl.append(listEl);
 
-  return { sectionEl, listEl };
+  return sectionEl;
 }
 
-export function buildFileInfoCell(file, { destinationRule = null, onOpenExternalUrl } = {}) {
+export function createFileRowElement(
+  file,
+  actionButtons,
+  { destinationRule = null, onOpenExternalUrl } = {}
+) {
   const infoEl = document.createElement("div");
   infoEl.className = "file-info";
 
@@ -41,10 +46,10 @@ export function buildFileInfoCell(file, { destinationRule = null, onOpenExternal
     infoEl.append(destEl);
   }
 
-  return infoEl;
-}
+  const actionsEl = document.createElement("div");
+  actionsEl.className = "file-actions";
+  actionsEl.append(...actionButtons);
 
-export function buildFileRow(infoEl, actionsEl) {
   const rowEl = document.createElement("li");
   rowEl.className = "file-row";
   rowEl.append(infoEl, actionsEl);

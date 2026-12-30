@@ -1,33 +1,33 @@
 import {
   collectCourseRuleDirectories,
+  filterCoursesByQuery,
   filterModulesBySearchQuery,
   filterModulesForRule,
-  prepareCourseModuleRows,
-  prepareRuleMatchedViewData
+  formatCourseName
 } from "../core/courses-model.js";
-import { isRuleComplete } from "../core/filter-matcher.js";
+import { isRuleComplete, matchRule } from "../core/filter-matcher.js";
 import {
   formatFileListCounter,
   getErrorMessage,
   pluralize
 } from "../core/formatters.js";
-import { buildDownloadDropdownGroups } from "../core/rules-model.js";
+import { filterRulesByQuery, formatRuleCondition } from "../core/rules-model.js";
 import { appState } from "../state/app-state.js";
-import { renderCourseFilesView } from "../ui/course-files-view-ui.js";
+import { createCourseFileSectionElement } from "../ui/course-files-view-ui.js";
 import { setButtonLoading } from "../ui/dom-helpers.js";
 import {
-  renderDownloadEmptyFilesState,
+  addSectionsToFileList,
   renderDownloadLoadingFilesState,
   renderDownloadNoSelectionState,
-  updateDownloadControlsDisabled,
-  updateDownloadCounter
+  updateDownloadControlsDisabled
 } from "../ui/download-tab-ui.js";
 import {
-  renderRuleBatchBar,
-  renderRuleMatchedFilesView
+  createRuleMatchedFileSectionElement,
+  renderRuleBatchBar
 } from "../ui/rule-matched-files-ui.js";
 import {
-  renderDropdownGroups,
+  addSectionsToDropdown,
+  createDropdownSection,
   setDropdownSelection
 } from "../ui/searchable-dropdown-ui.js";
 import {
@@ -61,9 +61,32 @@ export async function openSavedOrganizedFile(dirPath, filename) {
 
 export function filterDownloadDropdownOptions(rawQuery = "") {
   const { dropdown } = appState.ui.downloadTab;
-  const groups = buildDownloadDropdownGroups(appState.courses, appState.rules, rawQuery);
+  const matchingCourses = filterCoursesByQuery(appState.courses, rawQuery);
+  const matchingRules = filterRulesByQuery(appState.rules, appState.courses, rawQuery);
+
+  const sections = [
+    createDropdownSection(
+      dropdown,
+      "Courses",
+      matchingCourses.map((course) => ({
+        value: { kind: "course", id: course.id },
+        label: course.name,
+        sublabel: course.course_code || ""
+      }))
+    ),
+    createDropdownSection(
+      dropdown,
+      "Save rules",
+      matchingRules.map((rule) => ({
+        value: { kind: "rule", id: rule.id, courseId: rule.courseId },
+        label: rule.name,
+        sublabel: `${formatCourseName(rule.courseId, appState.courses)} · ${formatRuleCondition(rule)}`
+      }))
+    )
+  ];
+
   const hasSourceItems = appState.courses.length > 0 || appState.rules.length > 0;
-  renderDropdownGroups(dropdown, groups, { hasSourceItems });
+  addSectionsToDropdown(dropdown, sections, { hasSourceItems });
 }
 
 export function syncDownloadDropdownSelection() {
@@ -137,25 +160,26 @@ function renderSelectedCourseFiles(courseId) {
     appState.download.modules,
     appState.download.searchQuery
   );
-  const prepared = prepareCourseModuleRows(
-    courseId,
-    visibleModules,
-    appState.rules,
-    appState.download.filesByDir
-  );
 
-  if (prepared.totalFiles === 0) {
-    const hasQuery = appState.download.searchQuery.trim().length > 0;
-    const label = hasQuery ? "No matching files." : "No files in this course.";
-    renderDownloadEmptyFilesState(downloadUi, label, { hideBatchBar: true });
-  } else {
-    renderCourseFilesView(downloadUi.listAreaEl, downloadUi.batchBarEl, prepared.modules);
-  }
+  let totalFiles = 0;
+  const sectionEls = visibleModules.map((mod) => {
+    const rowEntries = mod.files.map((file) => {
+      const matchedRule = matchRule(courseId, file.title, appState.rules);
+      const dirFiles = matchedRule ? appState.download.filesByDir.get(matchedRule.folderPath) : null;
+      const existsOnDisk = Boolean(dirFiles && dirFiles.has(file.title));
+      return { file, matchedRule, existsOnDisk };
+    });
+    totalFiles += rowEntries.length;
+    return createCourseFileSectionElement(mod.name, rowEntries);
+  });
 
-  updateDownloadCounter(
-    downloadUi,
-    formatFileListCounter(prepared.totalFiles, prepared.modules.length)
-  );
+  const hasQuery = appState.download.searchQuery.trim().length > 0;
+  const emptyMessage = hasQuery ? "No matching files." : "No files in this course.";
+  addSectionsToFileList(downloadUi, sectionEls, {
+    emptyMessage,
+    counterText: formatFileListCounter(totalFiles, visibleModules.length),
+    hideBatchBar: true
+  });
 }
 
 function renderSelectedRuleMatchedFiles(rule) {
@@ -165,40 +189,40 @@ function renderSelectedRuleMatchedFiles(rule) {
     ruleModules,
     appState.download.searchQuery
   );
-  const viewData = prepareRuleMatchedViewData(
-    rule,
-    visibleModules,
-    appState.download.filesByDir
-  );
 
-  if (viewData.totalFiles === 0) {
-    const hasQuery = appState.download.searchQuery.trim().length > 0;
-    const label = hasQuery ? "No matching files." : "No files match this save rule.";
-    if (ruleModules.length > 0) {
-      renderRuleBatchBar(
-        downloadUi.batchBarEl,
-        rule,
-        viewData,
-        appState.download.isBatchRunning
-      );
-      renderDownloadEmptyFilesState(downloadUi, label, { hideBatchBar: false });
-    } else {
-      renderDownloadEmptyFilesState(downloadUi, label, { hideBatchBar: true });
-    }
-  } else {
-    renderRuleMatchedFilesView(
-      downloadUi.listAreaEl,
+  const isComplete = isRuleComplete(rule);
+  const dirFiles = isComplete ? appState.download.filesByDir.get(rule.folderPath) : null;
+  const allFiles = [];
+  const missingFiles = [];
+
+  const sectionEls = visibleModules.map((mod) => {
+    const rowEntries = mod.files.map((file) => {
+      const existsOnDisk = Boolean(dirFiles && dirFiles.has(file.title));
+      allFiles.push(file);
+      if (!existsOnDisk) {
+        missingFiles.push(file);
+      }
+      return { file, existsOnDisk };
+    });
+    return createRuleMatchedFileSectionElement(mod.name, rule, isComplete, rowEntries);
+  });
+
+  if (ruleModules.length > 0) {
+    renderRuleBatchBar(
       downloadUi.batchBarEl,
       rule,
-      viewData,
+      { isComplete, allFiles, missingFiles },
       appState.download.isBatchRunning
     );
   }
 
-  updateDownloadCounter(
-    downloadUi,
-    formatFileListCounter(viewData.totalFiles, viewData.modules.length)
-  );
+  const hasQuery = appState.download.searchQuery.trim().length > 0;
+  const emptyMessage = hasQuery ? "No matching files." : "No files match this save rule.";
+  addSectionsToFileList(downloadUi, sectionEls, {
+    emptyMessage,
+    counterText: formatFileListCounter(allFiles.length, visibleModules.length),
+    hideBatchBar: ruleModules.length === 0
+  });
 }
 
 export function renderActiveDownloadView() {

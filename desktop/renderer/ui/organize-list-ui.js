@@ -7,7 +7,7 @@ import {
   updateRuleListSearchQuery
 } from "../actions/rule-actions.js";
 
-function buildRuleListItem(item) {
+export function createOrganizeRuleElement(item) {
   const { rule, titleText, conditionText, folderText, folderTitle, isComplete } = item;
 
   const li = document.createElement("li");
@@ -57,21 +57,19 @@ function buildRuleListItem(item) {
   return li;
 }
 
-export function renderOrganizeRuleItems(listUi, viewData) {
+export function addItemsToOrganizeRuleList(listUi, itemEls, { emptyText, counterText }) {
   listUi.existingListEl.textContent = "";
-  listUi.counterLineEl.textContent = viewData.counterText;
+  listUi.counterLineEl.textContent = counterText;
 
-  if (viewData.items.length === 0) {
+  if (itemEls.length === 0) {
     const emptyEl = document.createElement("li");
     emptyEl.className = "preview-empty";
-    emptyEl.textContent = viewData.emptyText;
+    emptyEl.textContent = emptyText;
     listUi.existingListEl.append(emptyEl);
     return;
   }
 
-  for (const item of viewData.items) {
-    listUi.existingListEl.append(buildRuleListItem(item));
-  }
+  listUi.existingListEl.append(...itemEls);
 }
 
 export function buildOrganizeListUi(containerEl) {

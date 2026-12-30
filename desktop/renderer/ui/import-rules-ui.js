@@ -15,33 +15,33 @@ export function setImportRulesButtonsDisabled(importUi, disabled) {
   importUi.skipBtnEl.disabled = isDisabled;
 }
 
-export function renderImportRulesReview(importUi, reviewItems, { resetMode = false } = {}) {
+export function createImportReviewElement({ rule, titleText, conditionText, entry }) {
+  return buildFolderReviewRow({
+    titleText,
+    conditionText,
+    entry,
+    removedLabel: IMPORT_REMOVED_LABEL,
+    onPickFolder: (statusEl) => {
+      pickFolderForImportedRule(rule.id, statusEl, IMPORT_REMOVED_LABEL);
+    },
+    onKeepWithoutFolder: (statusEl) => {
+      keepImportedRuleWithoutFolder(rule.id, statusEl, IMPORT_REMOVED_LABEL);
+    },
+    onRemove: (statusEl) => {
+      skipImportedRule(rule.id, statusEl, IMPORT_REMOVED_LABEL);
+    }
+  });
+}
+
+export function addItemsToImportReviewList(importUi, itemEls, { resetMode = false } = {}) {
   if (resetMode) {
     importUi.keepRadioEl.checked = true;
     importUi.eraseRadioEl.checked = false;
   }
 
-  importUi.headingEl.textContent = `Import rules (${reviewItems.length})`;
+  importUi.headingEl.textContent = `Import rules (${itemEls.length})`;
   importUi.listEl.textContent = "";
-
-  for (const item of reviewItems) {
-    const rowEl = buildFolderReviewRow({
-      titleText: item.titleText,
-      conditionText: item.conditionText,
-      entry: item.entry,
-      removedLabel: IMPORT_REMOVED_LABEL,
-      onPickFolder: (statusEl) => {
-        pickFolderForImportedRule(item.rule.id, statusEl, IMPORT_REMOVED_LABEL);
-      },
-      onKeepWithoutFolder: (statusEl) => {
-        keepImportedRuleWithoutFolder(item.rule.id, statusEl, IMPORT_REMOVED_LABEL);
-      },
-      onRemove: (statusEl) => {
-        skipImportedRule(item.rule.id, statusEl, IMPORT_REMOVED_LABEL);
-      }
-    });
-    importUi.listEl.append(rowEl);
-  }
+  importUi.listEl.append(...itemEls);
 }
 
 export function buildImportRulesUi(containerEl) {

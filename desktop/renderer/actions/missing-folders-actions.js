@@ -1,16 +1,31 @@
+import { formatCourseName } from "../core/courses-model.js";
 import {
   applyMissingFolderFixesToRules,
-  prepareReviewRuleItems
+  formatRuleCondition
 } from "../core/rules-model.js";
 import { appState } from "../state/app-state.js";
 import { updateFolderReviewRowStatus } from "../ui/folder-review-row-ui.js";
 import {
+  addItemsToMissingFoldersList,
   closeMissingFoldersDialog,
+  createMissingFolderReviewElement,
   openMissingFoldersDialog,
-  renderMissingFoldersPopupItems,
   setMissingPopupButtonsDisabled
 } from "../ui/missing-folders-popup-ui.js";
 import { persistAndSyncRules } from "./rule-actions.js";
+
+function renderMissingFoldersList() {
+  const { missingRules, stagedByRuleId } = appState.missingPopup;
+  const itemEls = missingRules.map((rule) =>
+    createMissingFolderReviewElement({
+      rule,
+      titleText: `${rule.name} — ${formatCourseName(rule.courseId, appState.courses)}`,
+      conditionText: formatRuleCondition(rule),
+      entry: stagedByRuleId.get(rule.id) ?? { action: "keep-null", dir: null }
+    })
+  );
+  addItemsToMissingFoldersList(appState.ui.missingPopup, itemEls);
+}
 
 export async function checkMissingRuleFoldersOnStartup() {
   const missingRules = [];
@@ -29,24 +44,13 @@ export async function checkMissingRuleFoldersOnStartup() {
   appState.missingPopup.missingRules = missingRules;
   appState.missingPopup.stagedByRuleId = stagedByRuleId;
 
-  const reviewItems = prepareReviewRuleItems(
-    missingRules,
-    appState.courses,
-    stagedByRuleId
-  );
-  renderMissingFoldersPopupItems(appState.ui.missingPopup, reviewItems);
+  renderMissingFoldersList();
   openMissingFoldersDialog(appState.ui.missingPopup);
 }
 
 export function refreshMissingFoldersPopupCourseNames() {
   if (!appState.missingPopup.isOpen) return;
-  const { missingRules, stagedByRuleId } = appState.missingPopup;
-  const reviewItems = prepareReviewRuleItems(
-    missingRules,
-    appState.courses,
-    stagedByRuleId
-  );
-  renderMissingFoldersPopupItems(appState.ui.missingPopup, reviewItems);
+  renderMissingFoldersList();
 }
 
 export async function pickReplacementFolderForRule(ruleId, statusEl, removedLabel) {

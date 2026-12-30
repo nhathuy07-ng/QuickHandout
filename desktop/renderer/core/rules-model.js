@@ -1,11 +1,5 @@
-import { buildCourseDropdownGroups, formatCourseName } from "./courses-model.js";
-import {
-  FILTER_TYPE_LABELS,
-  isRuleComplete,
-  testFilterMatch,
-  validateFilter
-} from "./filter-matcher.js";
-import { formatRuleListCounter } from "./formatters.js";
+import { formatCourseName } from "./courses-model.js";
+import { FILTER_TYPE_LABELS, validateFilter } from "./filter-matcher.js";
 
 export function deduplicateRuleName(rawName, usedNames) {
   const base = rawName.trim();
@@ -21,6 +15,11 @@ export function deduplicateRuleName(rawName, usedNames) {
 
 export function formatRuleCondition(rule) {
   const typeLabel = FILTER_TYPE_LABELS[rule.filterType] ?? rule.filterType;
+
+  if (rule.filterType == "allFiles") {
+    return `${typeLabel}`
+  }
+
   return `${typeLabel}: "${rule.filterValue}"`;
 }
 
@@ -39,25 +38,6 @@ export function filterRulesByQuery(rules, courses, rawQuery) {
       (rule.filterValue ?? "").toLowerCase().includes(q)
     );
   });
-}
-
-export function buildDownloadDropdownGroups(courses, rules, rawQuery = "") {
-  const groups = [...buildCourseDropdownGroups(courses, rawQuery)];
-  const matchingRules = filterRulesByQuery(rules, courses, rawQuery);
-
-  if (matchingRules.length > 0) {
-    groups.push({
-      heading: "Save rules",
-      options: matchingRules.map((rule) => ({
-        key: `rule:${rule.id}`,
-        value: { kind: "rule", id: rule.id, courseId: rule.courseId },
-        label: rule.name,
-        sublabel: `${formatCourseName(rule.courseId, courses)} · ${formatRuleCondition(rule)}`
-      }))
-    });
-  }
-
-  return groups;
 }
 
 function validateCommonRuleFields({ name, courseId, filterType, filterValue }) {
@@ -224,58 +204,4 @@ export function applyMissingFolderFixesToRules(existingRules, missingRules, stag
   }
 
   return nextRules;
-}
-
-export function prepareRuleListViewData(rules, courses, rawQuery = "") {
-  const allRules = Array.isArray(rules) ? rules : [];
-  const trimmedQuery = typeof rawQuery === "string" ? rawQuery.trim() : "";
-  const hasQuery = trimmedQuery.length > 0;
-  const visibleRules = filterRulesByQuery(allRules, courses, trimmedQuery);
-
-  const items = visibleRules.map((rule) => {
-    const complete = isRuleComplete(rule);
-    return {
-      rule,
-      titleText: `${rule.name} — ${formatCourseName(rule.courseId, courses)}`,
-      conditionText: formatRuleCondition(rule),
-      folderText: complete ? `Folder: ${rule.folderPath}` : "Incomplete (no folder)",
-      folderTitle: complete ? rule.folderPath : "",
-      isComplete: complete
-    };
-  });
-
-  const emptyText = allRules.length === 0 ? "No save rules yet." : "No matching rules.";
-  const counterText = formatRuleListCounter(items.length, allRules.length, hasQuery);
-
-  return { items, emptyText, counterText };
-}
-
-export function prepareReviewRuleItems(rules, courses, stagedByRuleId) {
-  return (Array.isArray(rules) ? rules : []).map((rule) => ({
-    rule,
-    titleText: `${rule.name} — ${formatCourseName(rule.courseId, courses)}`,
-    conditionText: formatRuleCondition(rule),
-    entry: stagedByRuleId.get(rule.id) ?? { action: "keep-null", dir: null }
-  }));
-}
-
-export function computeRulePreviewData(previewFiles, filterType, filterValue) {
-  const files = Array.isArray(previewFiles) ? previewFiles : [];
-  const safeValue = typeof filterValue === "string" ? filterValue : "";
-  const validation = validateFilter(filterType, safeValue);
-  const candidate = { filterType, filterValue: safeValue };
-  const formError = safeValue.length > 0 && !validation.valid ? validation.error : null;
-
-  let matchCount = 0;
-  const rows = files.map((file) => {
-    const isMatch = validation.valid && testFilterMatch(candidate, file.title);
-    if (isMatch) matchCount++;
-    return { title: file.title, isMatch };
-  });
-
-  const headingText = validation.valid
-    ? `Matching preview (${matchCount}/${files.length})`
-    : "Matching preview";
-
-  return { rows, headingText, formError };
 }

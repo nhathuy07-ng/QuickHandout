@@ -30,18 +30,19 @@ export function renderRuleEditorPreviewMessage(editorUi, message, { isError = fa
   editorUi.previewListEl.append(li);
 }
 
-export function renderRuleEditorPreviewRows(editorUi, previewData) {
-  editorUi.previewListEl.textContent = "";
-  editorUi.previewHeadingEl.textContent = previewData.headingText;
-  showRuleEditorError(editorUi, previewData.formError);
+export function createRulePreviewItemElement(title, isMatch) {
+  const li = document.createElement("li");
+  li.className = isMatch ? "preview-item is-match" : "preview-item";
+  li.textContent = title;
+  li.title = title;
+  return li;
+}
 
-  for (const row of previewData.rows) {
-    const li = document.createElement("li");
-    li.className = row.isMatch ? "preview-item is-match" : "preview-item";
-    li.textContent = row.title;
-    li.title = row.title;
-    editorUi.previewListEl.append(li);
-  }
+export function addItemsToRulePreviewList(editorUi, itemEls, { headingText, formError }) {
+  editorUi.previewListEl.textContent = "";
+  editorUi.previewHeadingEl.textContent = headingText;
+  showRuleEditorError(editorUi, formError);
+  editorUi.previewListEl.append(...itemEls);
 }
 
 export function populateEditorForCreate(editorUi) {

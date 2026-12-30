@@ -1,4 +1,4 @@
-import { isRuleComplete, matchRule, testFilterMatch } from "./filter-matcher.js";
+import { isRuleComplete, testFilterMatch } from "./filter-matcher.js";
 
 export function formatCourseName(courseId, courses) {
   const list = Array.isArray(courses) ? courses : [];
@@ -57,68 +57,4 @@ export function collectCourseRuleDirectories(courseId, rules) {
     }
   }
   return [...dirs];
-}
-
-export function buildCourseDropdownGroups(courses, rawQuery = "") {
-  const matchingCourses = filterCoursesByQuery(courses, rawQuery);
-  if (matchingCourses.length === 0) return [];
-
-  return [
-    {
-      heading: "Courses",
-      options: matchingCourses.map((course) => ({
-        key: `course:${course.id}`,
-        value: { kind: "course", id: course.id },
-        label: course.name,
-        sublabel: course.course_code || ""
-      }))
-    }
-  ];
-}
-
-export function prepareCourseModuleRows(courseId, modules, rules, filesByDir) {
-  const preparedModules = [];
-  let totalFiles = 0;
-
-  for (const mod of Array.isArray(modules) ? modules : []) {
-    const rows = mod.files.map((file) => {
-      const matchedRule = matchRule(courseId, file.title, rules);
-      const dirFiles = matchedRule ? filesByDir.get(matchedRule.folderPath) : null;
-      const existsOnDisk = Boolean(dirFiles && dirFiles.has(file.title));
-      return { file, matchedRule, existsOnDisk };
-    });
-    totalFiles += rows.length;
-    preparedModules.push({ id: mod.id, name: mod.name, rows });
-  }
-
-  return { modules: preparedModules, totalFiles };
-}
-
-export function prepareRuleMatchedViewData(rule, modules, filesByDir) {
-  const isComplete = isRuleComplete(rule);
-  const dirFiles = isComplete ? filesByDir.get(rule.folderPath) : null;
-
-  const preparedModules = [];
-  const allFiles = [];
-  const missingFiles = [];
-
-  for (const mod of Array.isArray(modules) ? modules : []) {
-    const rows = mod.files.map((file) => {
-      const existsOnDisk = Boolean(dirFiles && dirFiles.has(file.title));
-      allFiles.push(file);
-      if (!existsOnDisk) {
-        missingFiles.push(file);
-      }
-      return { file, existsOnDisk };
-    });
-    preparedModules.push({ id: mod.id, name: mod.name, rows });
-  }
-
-  return {
-    isComplete,
-    modules: preparedModules,
-    allFiles,
-    missingFiles,
-    totalFiles: allFiles.length
-  };
 }

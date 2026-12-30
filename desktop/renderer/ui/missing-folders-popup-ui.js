@@ -15,28 +15,28 @@ export function setMissingPopupButtonsDisabled(popupUi, disabled) {
   popupUi.skipBtnEl.disabled = isDisabled;
 }
 
-export function renderMissingFoldersPopupItems(popupUi, reviewItems) {
-  popupUi.headingEl.textContent = `Missing rule folders (${reviewItems.length})`;
-  popupUi.listEl.textContent = "";
+export function createMissingFolderReviewElement({ rule, titleText, conditionText, entry }) {
+  return buildFolderReviewRow({
+    titleText,
+    conditionText,
+    entry,
+    removedLabel: MISSING_REMOVED_LABEL,
+    onPickFolder: (statusEl) => {
+      pickReplacementFolderForRule(rule.id, statusEl, MISSING_REMOVED_LABEL);
+    },
+    onKeepWithoutFolder: (statusEl) => {
+      keepMissingRuleWithoutFolder(rule.id, statusEl, MISSING_REMOVED_LABEL);
+    },
+    onRemove: (statusEl) => {
+      markMissingRuleForRemoval(rule.id, statusEl, MISSING_REMOVED_LABEL);
+    }
+  });
+}
 
-  for (const item of reviewItems) {
-    const rowEl = buildFolderReviewRow({
-      titleText: item.titleText,
-      conditionText: item.conditionText,
-      entry: item.entry,
-      removedLabel: MISSING_REMOVED_LABEL,
-      onPickFolder: (statusEl) => {
-        pickReplacementFolderForRule(item.rule.id, statusEl, MISSING_REMOVED_LABEL);
-      },
-      onKeepWithoutFolder: (statusEl) => {
-        keepMissingRuleWithoutFolder(item.rule.id, statusEl, MISSING_REMOVED_LABEL);
-      },
-      onRemove: (statusEl) => {
-        markMissingRuleForRemoval(item.rule.id, statusEl, MISSING_REMOVED_LABEL);
-      }
-    });
-    popupUi.listEl.append(rowEl);
-  }
+export function addItemsToMissingFoldersList(popupUi, itemEls) {
+  popupUi.headingEl.textContent = `Missing rule folders (${itemEls.length})`;
+  popupUi.listEl.textContent = "";
+  popupUi.listEl.append(...itemEls);
 }
 
 export function openMissingFoldersDialog(popupUi) {

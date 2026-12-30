@@ -35,7 +35,7 @@ function commitDropdownOption(handle, option) {
   );
 }
 
-function buildDropdownOptionItem(handle, option, flatIndex) {
+function buildDropdownOptionItem(handle, option) {
   const li = document.createElement("li");
   li.className = "dropdown-option";
   li.setAttribute("role", "option");
@@ -43,9 +43,6 @@ function buildDropdownOptionItem(handle, option, flatIndex) {
     "aria-selected",
     String(isSameDropdownValue(option.value, handle.selectedValue))
   );
-  if (flatIndex === handle.activeIndex) {
-    li.classList.add("is-active");
-  }
 
   const nameSpan = document.createElement("span");
   nameSpan.className = "dropdown-option-name";
@@ -63,15 +60,39 @@ function buildDropdownOptionItem(handle, option, flatIndex) {
   return li;
 }
 
-export function renderDropdownGroups(handle, groups, { hasSourceItems = true } = {}) {
+export function createDropdownSection(handle, heading, optionSpecs) {
+  if (!Array.isArray(optionSpecs) || optionSpecs.length === 0) {
+    return { elements: [], options: [] };
+  }
+
+  const elements = [];
+  const options = [];
+
+  if (heading) {
+    const headingEl = document.createElement("li");
+    headingEl.className = "dropdown-group-heading";
+    headingEl.setAttribute("role", "presentation");
+    headingEl.textContent = heading;
+    elements.push(headingEl);
+  }
+
+  for (const option of optionSpecs) {
+    elements.push(buildDropdownOptionItem(handle, option));
+    options.push({ value: option.value, label: option.label });
+  }
+
+  return { elements, options };
+}
+
+export function addSectionsToDropdown(handle, sections, { hasSourceItems = true } = {}) {
   handle.listEl.textContent = "";
   handle.flatOptions = [];
 
-  const nonEmptyGroups = (Array.isArray(groups) ? groups : []).filter(
-    (g) => Array.isArray(g.options) && g.options.length > 0
+  const nonEmptySections = (Array.isArray(sections) ? sections : []).filter(
+    (section) => section && Array.isArray(section.options) && section.options.length > 0
   );
 
-  if (nonEmptyGroups.length === 0) {
+  if (nonEmptySections.length === 0) {
     const empty = document.createElement("li");
     empty.className = "dropdown-empty";
     empty.textContent = hasSourceItems ? "No matches found" : handle.emptyMessage;
@@ -80,20 +101,9 @@ export function renderDropdownGroups(handle, groups, { hasSourceItems = true } =
     return;
   }
 
-  for (const group of nonEmptyGroups) {
-    if (group.heading) {
-      const heading = document.createElement("li");
-      heading.className = "dropdown-group-heading";
-      heading.setAttribute("role", "presentation");
-      heading.textContent = group.heading;
-      handle.listEl.append(heading);
-    }
-
-    for (const option of group.options) {
-      const flatIndex = handle.flatOptions.length;
-      handle.flatOptions.push(option);
-      handle.listEl.append(buildDropdownOptionItem(handle, option, flatIndex));
-    }
+  for (const section of nonEmptySections) {
+    handle.listEl.append(...section.elements);
+    handle.flatOptions.push(...section.options);
   }
 
   const selectedIdx = handle.flatOptions.findIndex((opt) =>
