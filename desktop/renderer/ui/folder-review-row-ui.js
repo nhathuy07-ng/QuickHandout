@@ -49,7 +49,7 @@ export function buildFolderReviewRow({
 
   const chooseBtn = document.createElement("button");
   chooseBtn.type = "button";
-  chooseBtn.className = "btn btn-sm";
+  chooseBtn.className = "btn";
   chooseBtn.textContent = "Save to folder";
   chooseBtn.addEventListener("click", () => {
     onPickFolder(statusEl);
@@ -57,7 +57,7 @@ export function buildFolderReviewRow({
 
   const keepBtn = document.createElement("button");
   keepBtn.type = "button";
-  keepBtn.className = "btn btn-sm";
+  keepBtn.className = "btn";
   keepBtn.textContent = "Take no action";
   keepBtn.addEventListener("click", () => {
     onKeepWithoutFolder(statusEl);
@@ -65,7 +65,7 @@ export function buildFolderReviewRow({
 
   const removeBtn = document.createElement("button");
   removeBtn.type = "button";
-  removeBtn.className = "btn btn-sm";
+  removeBtn.className = "btn";
   removeBtn.textContent = "Remove";
   removeBtn.addEventListener("click", () => {
     onRemove(statusEl);

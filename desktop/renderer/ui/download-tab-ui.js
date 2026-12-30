@@ -103,7 +103,7 @@ export function buildDownloadTabUi(containerEl) {
 
   containerEl.append(toolbarEl);
   const statusBar = buildStatusBar(containerEl);
-  containerEl.append(batchBarEl, searchInputEl, listAreaEl, counterLineEl);
+  containerEl.append(searchInputEl,batchBarEl, listAreaEl, counterLineEl);
 
   const dropdown = buildSearchableDropdown(dropdownSlotEl, {
     placeholder: "Select a course or save rule",

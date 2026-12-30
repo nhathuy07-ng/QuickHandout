@@ -19,7 +19,7 @@ function renderSvgIconPaths(svgEl, iconName) {
 export function buildIconButton(iconName, label, onClick) {
   const btn = document.createElement("button");
   btn.type = "button";
-  btn.className = "btn btn-sm";
+  btn.className = "btn";
   btn.dataset.icon = iconName;
 
   const svg = document.createElementNS(SVG_NS, "svg");

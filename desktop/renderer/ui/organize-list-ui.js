@@ -38,7 +38,7 @@ export function createOrganizeRuleElement(item) {
 
   const editBtn = document.createElement("button");
   editBtn.type = "button";
-  editBtn.className = "btn btn-sm";
+  editBtn.className = "btn";
   editBtn.textContent = "Edit";
   editBtn.addEventListener("click", () => {
     openEditRuleScreen(rule);
@@ -46,7 +46,7 @@ export function createOrganizeRuleElement(item) {
 
   const deleteBtn = document.createElement("button");
   deleteBtn.type = "button";
-  deleteBtn.className = "btn btn-sm";
+  deleteBtn.className = "btn";
   deleteBtn.textContent = "Delete";
   deleteBtn.addEventListener("click", () => {
     deleteSaveRule(rule.id);
@@ -84,7 +84,7 @@ export function buildOrganizeListUi(containerEl) {
 
   const addBtnEl = document.createElement("button");
   addBtnEl.type = "button";
-  addBtnEl.className = "btn btn-sm btn-primary";
+  addBtnEl.className = "btn btn-primary";
   addBtnEl.textContent = "Add rule";
   addBtnEl.addEventListener("click", () => {
     openCreateRuleScreen();
@@ -112,7 +112,7 @@ export function buildOrganizeListUi(containerEl) {
 
   const exportBtnEl = document.createElement("button");
   exportBtnEl.type = "button";
-  exportBtnEl.className = "btn btn-sm";
+  exportBtnEl.className = "btn";
   exportBtnEl.textContent = "Export config";
   exportBtnEl.addEventListener("click", () => {
     exportRulesConfig();
@@ -120,7 +120,7 @@ export function buildOrganizeListUi(containerEl) {
 
   const importBtnEl = document.createElement("button");
   importBtnEl.type = "button";
-  importBtnEl.className = "btn btn-sm";
+  importBtnEl.className = "btn";
   importBtnEl.textContent = "Import config";
 
   const importInputEl = document.createElement("input");

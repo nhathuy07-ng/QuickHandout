@@ -18,10 +18,11 @@ export function renderRuleBatchBar(
 ) {
   batchBarEl.textContent = "";
   batchBarEl.hidden = false;
+  batchBarEl.className = "batch-bar"
 
   const downloadMissingBtn = document.createElement("button");
   downloadMissingBtn.type = "button";
-  downloadMissingBtn.className = "btn btn-sm btn-primary";
+  downloadMissingBtn.className = "btn btn-primary";
   downloadMissingBtn.textContent = "Download missing only";
   downloadMissingBtn.disabled = !isComplete || isBatchRunning || missingFiles.length === 0;
   downloadMissingBtn.addEventListener("click", () => {
@@ -30,7 +31,7 @@ export function renderRuleBatchBar(
 
   const redownloadAllBtn = document.createElement("button");
   redownloadAllBtn.type = "button";
-  redownloadAllBtn.className = "btn btn-sm";
+  redownloadAllBtn.className = "btn";
   redownloadAllBtn.textContent = "Re-download all";
   redownloadAllBtn.disabled = !isComplete || isBatchRunning || allFiles.length === 0;
   redownloadAllBtn.addEventListener("click", () => {
@@ -47,7 +48,7 @@ export function createRuleMatchedFileSectionElement(moduleName, rule, isComplete
     if (isComplete && existsOnDisk) {
       const openBtn = document.createElement("button");
       openBtn.type = "button";
-      openBtn.className = "btn btn-sm";
+      openBtn.className = "btn";
       openBtn.textContent = "Open";
       openBtn.addEventListener("click", () => {
         openSavedOrganizedFile(rule.folderPath, file.title);

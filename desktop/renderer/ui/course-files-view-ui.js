@@ -15,7 +15,7 @@ export function createCourseFileSectionElement(moduleName, rowEntries) {
     if (matchedRule && existsOnDisk) {
       const openBtn = document.createElement("button");
       openBtn.type = "button";
-      openBtn.className = "btn btn-sm";
+      openBtn.className = "btn";
       openBtn.textContent = "Open";
       openBtn.addEventListener("click", () => {
         openSavedOrganizedFile(matchedRule.folderPath, file.title);
