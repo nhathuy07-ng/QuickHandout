@@ -2,7 +2,7 @@ import {
   handleCourseFileDownloadClick,
   handleCourseFileOpenClick,
   openExternalCanvasUrl
-} from "../actions/download-actions.js";
+} from "../actions/course-files-actions.js";
 import { buildIconButton } from "./dom-helpers.js";
 import { createFileRowElement, createModuleSectionElement } from "./file-row-ui.js";
 

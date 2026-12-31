@@ -1,11 +1,11 @@
 import { signOutUser } from "../actions/auth-actions.js";
 import {
-  filterDownloadDropdownOptions,
+  filterCourseFilesDropdownOptions,
   refreshCoursesAndSelection,
-  selectCourseForDownload,
-  selectRuleForDownload,
-  updateDownloadSearchQuery
-} from "../actions/download-actions.js";
+  selectCourseForCourseFiles,
+  selectRuleForCourseFiles,
+  updateCourseFilesSearchQuery
+} from "../actions/course-files-actions.js";
 import { buildEmptyStateBox } from "./dom-helpers.js";
 import {
   buildRuleActionPopoverUi,
@@ -13,60 +13,63 @@ import {
 } from "./rule-action-popover-ui.js";
 import { buildSearchableDropdown, setDropdownDisabled } from "./searchable-dropdown-ui.js";
 
-export function updateDownloadControlsDisabled(downloadUi, { isLoadingCourses, isBatchRunning }) {
+export function updateCourseFilesControlsDisabled(
+  courseFilesUi,
+  { isLoadingCourses, isBatchRunning }
+) {
   const disabled = Boolean(isLoadingCourses || isBatchRunning);
-  downloadUi.refreshBtnEl.disabled = disabled;
-  downloadUi.refreshBtnEl.textContent = isLoadingCourses ? "Loading…" : "Refresh";
-  setDropdownDisabled(downloadUi.dropdown, disabled);
+  courseFilesUi.refreshBtnEl.disabled = disabled;
+  courseFilesUi.refreshBtnEl.textContent = isLoadingCourses ? "Loading…" : "Refresh";
+  setDropdownDisabled(courseFilesUi.dropdown, disabled);
 }
 
-export function renderDownloadNoSelectionState(downloadUi) {
-  closeRuleActionPopover(downloadUi.rulePopover);
-  downloadUi.batchBarEl.hidden = true;
-  downloadUi.searchInputEl.hidden = true;
-  downloadUi.counterLineEl.hidden = true;
-  downloadUi.listAreaEl.textContent = "";
-  downloadUi.listAreaEl.append(
+export function renderCourseFilesNoSelectionState(courseFilesUi) {
+  closeRuleActionPopover(courseFilesUi.rulePopover);
+  courseFilesUi.batchBarEl.hidden = true;
+  courseFilesUi.searchInputEl.hidden = true;
+  courseFilesUi.counterLineEl.hidden = true;
+  courseFilesUi.listAreaEl.textContent = "";
+  courseFilesUi.listAreaEl.append(
     buildEmptyStateBox("Choose a course or save rule from the dropdown above.")
   );
 }
 
-export function renderDownloadLoadingFilesState(
-  downloadUi,
+export function renderCourseFilesLoadingState(
+  courseFilesUi,
   message = "Loading files…",
   { showSearch = true } = {}
 ) {
-  closeRuleActionPopover(downloadUi.rulePopover);
+  closeRuleActionPopover(courseFilesUi.rulePopover);
   if (showSearch) {
-    downloadUi.searchInputEl.value = "";
+    courseFilesUi.searchInputEl.value = "";
   }
-  downloadUi.searchInputEl.hidden = !showSearch;
-  downloadUi.batchBarEl.hidden = true;
-  downloadUi.counterLineEl.hidden = true;
-  downloadUi.listAreaEl.textContent = "";
-  downloadUi.listAreaEl.append(buildEmptyStateBox(message, { loading: true }));
+  courseFilesUi.searchInputEl.hidden = !showSearch;
+  courseFilesUi.batchBarEl.hidden = true;
+  courseFilesUi.counterLineEl.hidden = true;
+  courseFilesUi.listAreaEl.textContent = "";
+  courseFilesUi.listAreaEl.append(buildEmptyStateBox(message, { loading: true }));
 }
 
-export function addSectionsToFileList(
-  downloadUi,
+export function addSectionsToCourseFilesList(
+  courseFilesUi,
   sectionEls,
   { emptyMessage = "", counterText, hideBatchBar = true } = {}
 ) {
-  closeRuleActionPopover(downloadUi.rulePopover);
+  closeRuleActionPopover(courseFilesUi.rulePopover);
   if (hideBatchBar) {
-    downloadUi.batchBarEl.hidden = true;
+    courseFilesUi.batchBarEl.hidden = true;
   }
-  downloadUi.listAreaEl.textContent = "";
+  courseFilesUi.listAreaEl.textContent = "";
   if (sectionEls.length === 0) {
-    downloadUi.listAreaEl.append(buildEmptyStateBox(emptyMessage));
+    courseFilesUi.listAreaEl.append(buildEmptyStateBox(emptyMessage));
   } else {
-    downloadUi.listAreaEl.append(...sectionEls);
+    courseFilesUi.listAreaEl.append(...sectionEls);
   }
-  downloadUi.counterLineEl.textContent = counterText;
-  downloadUi.counterLineEl.hidden = false;
+  courseFilesUi.counterLineEl.textContent = counterText;
+  courseFilesUi.counterLineEl.hidden = false;
 }
 
-export function buildDownloadTabUi(containerEl) {
+export function buildCourseFilesTabUi(containerEl) {
   containerEl.textContent = "";
 
   const toolbarEl = document.createElement("div");
@@ -104,7 +107,7 @@ export function buildDownloadTabUi(containerEl) {
   searchInputEl.setAttribute("aria-label", "Search files by title or module");
   searchInputEl.hidden = true;
   searchInputEl.addEventListener("input", () => {
-    updateDownloadSearchQuery(searchInputEl.value);
+    updateCourseFilesSearchQuery(searchInputEl.value);
   });
 
   const listAreaEl = document.createElement("div");
@@ -132,14 +135,14 @@ export function buildDownloadTabUi(containerEl) {
   });
 
   dropdown.rootEl.addEventListener("dropdown:query", (e) => {
-    filterDownloadDropdownOptions(e.detail.query);
+    filterCourseFilesDropdownOptions(e.detail.query);
   });
   dropdown.rootEl.addEventListener("dropdown:select", (e) => {
     const selected = e.detail.value;
     if (selected?.kind === "rule") {
-      selectRuleForDownload(selected.id);
+      selectRuleForCourseFiles(selected.id);
     } else if (selected?.kind === "course") {
-      selectCourseForDownload(selected.id);
+      selectCourseForCourseFiles(selected.id);
     }
   });
 

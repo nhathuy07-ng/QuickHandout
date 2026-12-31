@@ -46,7 +46,7 @@ export function bindAuthShellUi() {
     appShellEl: document.getElementById("app-shell"),
     tabButtonEls: [...document.querySelectorAll('.tab-bar button[role="tab"]')],
     panels: {
-      download: document.getElementById("panel-download"),
+      "course-files": document.getElementById("panel-course-files"),
       organize: document.getElementById("panel-organize")
     }
   };

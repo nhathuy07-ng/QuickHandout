@@ -8,9 +8,9 @@ export const appState = {
   courses: [],
   rules: [],
   isOnline: true,
-  activeTab: "download", // "download" | "organize"
+  activeTab: "course-files", // "course-files" | "organize"
 
-  download: {
+  courseFiles: {
     selection: null, // { kind: "course", id: number } | { kind: "rule", id: string, courseId: number } | null
     currentRule: undefined, // Rule | undefined (defined when selection.kind === "rule", undefined in Course view)
     modules: [],
@@ -46,7 +46,7 @@ export const appState = {
 
   ui: {
     shell: null,
-    downloadTab: null,
+    courseFilesTab: null,
     organizeTab: null,
     organizeList: null,
     ruleEditor: null,

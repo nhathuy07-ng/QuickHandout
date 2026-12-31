@@ -20,11 +20,11 @@ import { appState } from "../state/app-state.js";
 import { createCourseFileSectionElement } from "../ui/course-files-view-ui.js";
 import { buildEmphasisElement, setButtonLoading } from "../ui/dom-helpers.js";
 import {
-  addSectionsToFileList,
-  renderDownloadLoadingFilesState,
-  renderDownloadNoSelectionState,
-  updateDownloadControlsDisabled
-} from "../ui/download-tab-ui.js";
+  addSectionsToCourseFilesList,
+  renderCourseFilesLoadingState,
+  renderCourseFilesNoSelectionState,
+  updateCourseFilesControlsDisabled
+} from "../ui/course-files-tab-ui.js";
 import {
   closeRuleActionPopover,
   createRulePopoverOptionElement,
@@ -56,7 +56,7 @@ export async function openSavedOrganizedFile(dirPath, filename) {
   if (!exists) {
     spawnError(`File not found on disk: ${filename}`);
     await rescanActiveDownloadDirectories();
-    renderActiveDownloadView();
+    renderActiveCourseFilesView();
     return;
   }
 
@@ -66,8 +66,8 @@ export async function openSavedOrganizedFile(dirPath, filename) {
   }
 }
 
-export function filterDownloadDropdownOptions(rawQuery = "") {
-  const { dropdown } = appState.ui.downloadTab;
+export function filterCourseFilesDropdownOptions(rawQuery = "") {
+  const { dropdown } = appState.ui.courseFilesTab;
   const matchingCourses = filterCoursesByQuery(appState.courses, rawQuery);
   const matchingRules = filterRulesByQuery(appState.rules, appState.courses, rawQuery);
 
@@ -96,15 +96,15 @@ export function filterDownloadDropdownOptions(rawQuery = "") {
   addSectionsToDropdown(dropdown, sections, { hasSourceItems });
 }
 
-export function syncDownloadDropdownSelection() {
-  const { dropdown } = appState.ui.downloadTab;
-  const { selection } = appState.download;
+export function syncCourseFilesDropdownSelection() {
+  const { dropdown } = appState.ui.courseFilesTab;
+  const { selection } = appState.courseFiles;
 
   if (selection?.kind === "course") {
-    appState.download.currentRule = undefined;
+    appState.courseFiles.currentRule = undefined;
     const course = appState.courses.find((c) => c.id === selection.id) ?? null;
     if (!course) {
-      appState.download.selection = null;
+      appState.courseFiles.selection = null;
       setDropdownSelection(dropdown, null, null);
     } else {
       setDropdownSelection(dropdown, selection, course.name);
@@ -112,26 +112,26 @@ export function syncDownloadDropdownSelection() {
   } else if (selection?.kind === "rule") {
     const rule = appState.rules.find((r) => r.id === selection.id) ?? null;
     if (!rule) {
-      appState.download.selection = null;
-      appState.download.currentRule = undefined;
+      appState.courseFiles.selection = null;
+      appState.courseFiles.currentRule = undefined;
       setDropdownSelection(dropdown, null, null);
     } else {
-      appState.download.currentRule = rule;
+      appState.courseFiles.currentRule = rule;
       setDropdownSelection(dropdown, selection, rule.name);
     }
   } else {
-    appState.download.currentRule = undefined;
+    appState.courseFiles.currentRule = undefined;
     setDropdownSelection(dropdown, null, null);
   }
 
   if (dropdown.isOpen) {
-    filterDownloadDropdownOptions(dropdown.searchInputEl.value);
+    filterCourseFilesDropdownOptions(dropdown.searchInputEl.value);
   }
 }
 
 async function scanCourseRuleDirectories(courseId) {
   const dirs = collectCourseRuleDirectories(courseId, appState.rules);
-  const targetMap = appState.download.filesByDir;
+  const targetMap = appState.courseFiles.filesByDir;
 
   await Promise.all(
     dirs.map(async (dirPath) => {
@@ -142,9 +142,9 @@ async function scanCourseRuleDirectories(courseId) {
 }
 
 async function scanUnorganizedDownloadDirectory() {
-  const targetMap = appState.download.filesByDir;
+  const targetMap = appState.courseFiles.filesByDir;
   const { dirPath, files } = await window.qh.fs.scanDefaultDownloads();
-  appState.download.defaultDownloadsDir = dirPath;
+  appState.courseFiles.defaultDownloadsDir = dirPath;
   targetMap.set(dirPath, new Set(files));
 }
 
@@ -154,15 +154,15 @@ async function scanSingleRuleDirectory(rule) {
     const files = await window.qh.fs.listFiles(rule.folderPath);
     nextMap.set(rule.folderPath, new Set(files));
   }
-  appState.download.filesByDir = nextMap;
+  appState.courseFiles.filesByDir = nextMap;
 }
 
 async function rescanActiveDownloadDirectories() {
-  const { selection, currentRule } = appState.download;
+  const { selection, currentRule } = appState.courseFiles;
   if (!selection) return;
 
   if (currentRule === undefined) {
-    appState.download.filesByDir = new Map();
+    appState.courseFiles.filesByDir = new Map();
     await Promise.all([
       scanCourseRuleDirectories(selection.id),
       scanUnorganizedDownloadDirectory()
@@ -175,10 +175,10 @@ async function rescanActiveDownloadDirectories() {
 }
 
 function renderSelectedCourseFiles(courseId) {
-  const downloadUi = appState.ui.downloadTab;
+  const courseFilesUi = appState.ui.courseFilesTab;
   const visibleModules = filterModulesBySearchQuery(
-    appState.download.modules,
-    appState.download.searchQuery
+    appState.courseFiles.modules,
+    appState.courseFiles.searchQuery
   );
 
   let totalFiles = 0;
@@ -186,7 +186,7 @@ function renderSelectedCourseFiles(courseId) {
     const rowEntries = mod.files.map((file) => {
       const matchingRules = listRulesMatchingCourseFile(courseId, file.title, appState.rules);
       const ruleEntries = matchingRules.map((rule) => {
-        const dirFiles = appState.download.filesByDir.get(rule.folderPath);
+        const dirFiles = appState.courseFiles.filesByDir.get(rule.folderPath);
         const existsOnDisk = Boolean(dirFiles && dirFiles.has(file.title));
         return {
           rule,
@@ -196,8 +196,8 @@ function renderSelectedCourseFiles(courseId) {
         };
       });
 
-      const defaultDirFiles = appState.download.defaultDownloadsDir
-        ? appState.download.filesByDir.get(appState.download.defaultDownloadsDir)
+      const defaultDirFiles = appState.courseFiles.defaultDownloadsDir
+        ? appState.courseFiles.filesByDir.get(appState.courseFiles.defaultDownloadsDir)
         : null;
       const hasAnyOnDisk =
         ruleEntries.length > 0
@@ -224,9 +224,9 @@ function renderSelectedCourseFiles(courseId) {
     return createCourseFileSectionElement(mod.name, rowEntries);
   });
 
-  const hasQuery = appState.download.searchQuery.trim().length > 0;
+  const hasQuery = appState.courseFiles.searchQuery.trim().length > 0;
   const emptyMessage = hasQuery ? "No matching files." : "No files in this course.";
-  addSectionsToFileList(downloadUi, sectionEls, {
+  addSectionsToCourseFilesList(courseFilesUi, sectionEls, {
     emptyMessage,
     counterText: formatFileListCounter(totalFiles, visibleModules.length),
     hideBatchBar: true
@@ -234,15 +234,15 @@ function renderSelectedCourseFiles(courseId) {
 }
 
 function renderSelectedRuleMatchedFiles(rule) {
-  const downloadUi = appState.ui.downloadTab;
-  const ruleModules = filterModulesForRule(appState.download.modules, rule);
+  const courseFilesUi = appState.ui.courseFilesTab;
+  const ruleModules = filterModulesForRule(appState.courseFiles.modules, rule);
   const visibleModules = filterModulesBySearchQuery(
     ruleModules,
-    appState.download.searchQuery
+    appState.courseFiles.searchQuery
   );
 
   const isComplete = isRuleComplete(rule);
-  const dirFiles = isComplete ? appState.download.filesByDir.get(rule.folderPath) : null;
+  const dirFiles = isComplete ? appState.courseFiles.filesByDir.get(rule.folderPath) : null;
   const allFiles = [];
   const missingFiles = [];
 
@@ -260,61 +260,61 @@ function renderSelectedRuleMatchedFiles(rule) {
 
   if (ruleModules.length > 0) {
     renderRuleBatchBar(
-      downloadUi.batchBarEl,
+      courseFilesUi.batchBarEl,
       rule,
       { isComplete, allFiles, missingFiles },
-      appState.download.isBatchRunning
+      appState.courseFiles.isBatchRunning
     );
   }
 
-  const hasQuery = appState.download.searchQuery.trim().length > 0;
+  const hasQuery = appState.courseFiles.searchQuery.trim().length > 0;
   const emptyMessage = hasQuery ? "No matching files." : "No files match this save rule.";
-  addSectionsToFileList(downloadUi, sectionEls, {
+  addSectionsToCourseFilesList(courseFilesUi, sectionEls, {
     emptyMessage,
     counterText: formatFileListCounter(allFiles.length, visibleModules.length),
     hideBatchBar: ruleModules.length === 0
   });
 }
 
-export function renderActiveDownloadView() {
-  const downloadUi = appState.ui.downloadTab;
-  const { selection } = appState.download;
+export function renderActiveCourseFilesView() {
+  const courseFilesUi = appState.ui.courseFilesTab;
+  const { selection } = appState.courseFiles;
 
   if (!selection) {
-    appState.download.currentRule = undefined;
-    renderDownloadNoSelectionState(downloadUi);
+    appState.courseFiles.currentRule = undefined;
+    renderCourseFilesNoSelectionState(courseFilesUi);
     return;
   }
 
-  if (appState.download.currentRule === undefined && selection.kind === "course") {
+  if (appState.courseFiles.currentRule === undefined && selection.kind === "course") {
     renderSelectedCourseFiles(selection.id);
     return;
   }
 
   const rule = appState.rules.find((r) => r.id === selection.id) ?? null;
   if (!rule) {
-    appState.download.selection = null;
-    appState.download.currentRule = undefined;
-    renderDownloadNoSelectionState(downloadUi);
+    appState.courseFiles.selection = null;
+    appState.courseFiles.currentRule = undefined;
+    renderCourseFilesNoSelectionState(courseFilesUi);
     return;
   }
 
-  appState.download.currentRule = rule;
+  appState.courseFiles.currentRule = rule;
   renderSelectedRuleMatchedFiles(rule);
 }
 
-export async function selectCourseForDownload(courseId) {
-  const downloadUi = appState.ui.downloadTab;
-  const loadId = ++appState.download.activeLoadId;
+export async function selectCourseForCourseFiles(courseId) {
+  const courseFilesUi = appState.ui.courseFilesTab;
+  const loadId = ++appState.courseFiles.activeLoadId;
 
-  appState.download.selection = { kind: "course", id: courseId };
-  appState.download.currentRule = undefined;
-  appState.download.modules = [];
-  appState.download.filesByDir = new Map();
-  appState.download.searchQuery = "";
+  appState.courseFiles.selection = { kind: "course", id: courseId };
+  appState.courseFiles.currentRule = undefined;
+  appState.courseFiles.modules = [];
+  appState.courseFiles.filesByDir = new Map();
+  appState.courseFiles.searchQuery = "";
 
-  syncDownloadDropdownSelection();
-  renderDownloadLoadingFilesState(downloadUi, "Loading files…");
+  syncCourseFilesDropdownSelection();
+  renderCourseFilesLoadingState(courseFilesUi, "Loading files…");
 
   try {
     const [modules] = await Promise.all([
@@ -322,52 +322,52 @@ export async function selectCourseForDownload(courseId) {
       scanCourseRuleDirectories(courseId),
       scanUnorganizedDownloadDirectory()
     ]);
-    if (loadId !== appState.download.activeLoadId) return;
+    if (loadId !== appState.courseFiles.activeLoadId) return;
 
-    appState.download.modules = modules;
+    appState.courseFiles.modules = modules;
     renderSelectedCourseFiles(courseId);
   } catch (err) {
-    if (loadId !== appState.download.activeLoadId) return;
+    if (loadId !== appState.courseFiles.activeLoadId) return;
     renderSelectedCourseFiles(courseId);
     spawnError(getErrorMessage(err));
   }
 }
 
-export async function selectRuleForDownload(ruleId) {
+export async function selectRuleForCourseFiles(ruleId) {
   const rule = appState.rules.find((r) => r.id === ruleId) ?? null;
   if (!rule) return;
 
-  const downloadUi = appState.ui.downloadTab;
-  const loadId = ++appState.download.activeLoadId;
+  const courseFilesUi = appState.ui.courseFilesTab;
+  const loadId = ++appState.courseFiles.activeLoadId;
 
-  appState.download.selection = { kind: "rule", id: rule.id, courseId: rule.courseId };
-  appState.download.currentRule = rule;
-  appState.download.modules = [];
-  appState.download.filesByDir = new Map();
-  appState.download.searchQuery = "";
+  appState.courseFiles.selection = { kind: "rule", id: rule.id, courseId: rule.courseId };
+  appState.courseFiles.currentRule = rule;
+  appState.courseFiles.modules = [];
+  appState.courseFiles.filesByDir = new Map();
+  appState.courseFiles.searchQuery = "";
 
-  syncDownloadDropdownSelection();
-  renderDownloadLoadingFilesState(downloadUi, "Loading files…");
+  syncCourseFilesDropdownSelection();
+  renderCourseFilesLoadingState(courseFilesUi, "Loading files…");
 
   try {
     const [modules] = await Promise.all([
       window.qh.canvas.getCourseFileModules(rule.courseId),
       scanSingleRuleDirectory(rule)
     ]);
-    if (loadId !== appState.download.activeLoadId) return;
+    if (loadId !== appState.courseFiles.activeLoadId) return;
 
-    appState.download.modules = modules;
+    appState.courseFiles.modules = modules;
     renderSelectedRuleMatchedFiles(rule);
   } catch (err) {
-    if (loadId !== appState.download.activeLoadId) return;
+    if (loadId !== appState.courseFiles.activeLoadId) return;
     renderSelectedRuleMatchedFiles(rule);
     spawnError(getErrorMessage(err));
   }
 }
 
-export function updateDownloadSearchQuery(nextQuery) {
-  appState.download.searchQuery = nextQuery;
-  renderActiveDownloadView();
+export function updateCourseFilesSearchQuery(nextQuery) {
+  appState.courseFiles.searchQuery = nextQuery;
+  renderActiveCourseFilesView();
 }
 
 export async function downloadUnorganizedFile(file, btnEl) {
@@ -379,9 +379,9 @@ export async function downloadUnorganizedFile(file, btnEl) {
       title: file.title
     });
     spawnSuccess(`Downloaded: ${res.filename}`);
-    if (appState.download.currentRule === undefined && appState.download.selection) {
+    if (appState.courseFiles.currentRule === undefined && appState.courseFiles.selection) {
       await scanUnorganizedDownloadDirectory();
-      renderActiveDownloadView();
+      renderActiveCourseFilesView();
     }
   } catch (err) {
     spawnError(getErrorMessage(err));
@@ -411,7 +411,7 @@ export async function downloadFileWithRule(file, rule, btnEl) {
       buildEmphasisElement(rule.name)
     ]);
     await rescanActiveDownloadDirectories();
-    renderActiveDownloadView();
+    renderActiveCourseFilesView();
   } catch (err) {
     spawnError(getErrorMessage(err));
   } finally {
@@ -441,7 +441,7 @@ export async function redownloadFileWithRule(file, rule, btnEl) {
       buildEmphasisElement(rule.name)
     ]);
     await rescanActiveDownloadDirectories();
-    renderActiveDownloadView();
+    renderActiveCourseFilesView();
   } catch (err) {
     spawnError(getErrorMessage(err));
   } finally {
@@ -451,8 +451,8 @@ export async function redownloadFileWithRule(file, rule, btnEl) {
 
 export async function handleCourseFileOpenClick(file, ruleEntries, triggerBtnEl) {
   if (ruleEntries.length === 0) {
-    if (appState.download.defaultDownloadsDir) {
-      await openSavedOrganizedFile(appState.download.defaultDownloadsDir, file.title);
+    if (appState.courseFiles.defaultDownloadsDir) {
+      await openSavedOrganizedFile(appState.courseFiles.defaultDownloadsDir, file.title);
     }
     return;
   }
@@ -465,7 +465,7 @@ export async function handleCourseFileOpenClick(file, ruleEntries, triggerBtnEl)
     return;
   }
 
-  const { rulePopover } = appState.ui.downloadTab;
+  const { rulePopover } = appState.ui.courseFilesTab;
   const optionEls = ruleEntries.map((entry) =>
     createRulePopoverOptionElement({
       label: entry.popoverLabel,
@@ -496,7 +496,7 @@ export async function handleCourseFileDownloadClick(file, ruleEntries, triggerBt
     return;
   }
 
-  const { rulePopover } = appState.ui.downloadTab;
+  const { rulePopover } = appState.ui.courseFilesTab;
   const hasAnyOnDisk = ruleEntries.some((entry) => entry.existsOnDisk);
   const optionEls = ruleEntries.map((entry) =>
     createRulePopoverOptionElement({
@@ -519,10 +519,10 @@ export async function handleCourseFileDownloadClick(file, ruleEntries, triggerBt
 }
 
 async function runRuleBatchDownload(rule, files) {
-  const downloadUi = appState.ui.downloadTab;
-  appState.download.isBatchRunning = true;
-  updateDownloadControlsDisabled(downloadUi, appState.download);
-  renderActiveDownloadView();
+  const courseFilesUi = appState.ui.courseFilesTab;
+  appState.courseFiles.isBatchRunning = true;
+  updateCourseFilesControlsDisabled(courseFilesUi, appState.courseFiles);
+  renderActiveCourseFilesView();
 
   let succeeded = 0;
   let failed = 0;
@@ -552,9 +552,9 @@ async function runRuleBatchDownload(rule, files) {
       spawnError(`Downloaded ${succeeded}/${files.length} files (${failed} failed).`);
     }
   } finally {
-    appState.download.isBatchRunning = false;
-    updateDownloadControlsDisabled(downloadUi, appState.download);
-    renderActiveDownloadView();
+    appState.courseFiles.isBatchRunning = false;
+    updateCourseFilesControlsDisabled(courseFilesUi, appState.courseFiles);
+    renderActiveCourseFilesView();
   }
 }
 
@@ -574,25 +574,25 @@ export async function redownloadAllFilesWithRule(rule, allFiles) {
   await runRuleBatchDownload(rule, allFiles);
 }
 
-export async function syncDownloadTabAfterRuleChange() {
-  syncDownloadDropdownSelection();
-  if (!appState.download.selection) {
-    appState.download.modules = [];
-    appState.download.filesByDir = new Map();
-    renderActiveDownloadView();
+export async function syncCourseFilesTabAfterRuleChange() {
+  syncCourseFilesDropdownSelection();
+  if (!appState.courseFiles.selection) {
+    appState.courseFiles.modules = [];
+    appState.courseFiles.filesByDir = new Map();
+    renderActiveCourseFilesView();
     return;
   }
 
   await rescanActiveDownloadDirectories();
-  renderActiveDownloadView();
+  renderActiveCourseFilesView();
 }
 
 export async function refreshCoursesAndSelection() {
-  const downloadUi = appState.ui.downloadTab;
-  appState.download.isLoadingCourses = true;
-  updateDownloadControlsDisabled(downloadUi, appState.download);
-  if (!appState.download.selection) {
-    renderDownloadLoadingFilesState(downloadUi, "Loading courses…", {
+  const courseFilesUi = appState.ui.courseFilesTab;
+  appState.courseFiles.isLoadingCourses = true;
+  updateCourseFilesControlsDisabled(courseFilesUi, appState.courseFiles);
+  if (!appState.courseFiles.selection) {
+    renderCourseFilesLoadingState(courseFilesUi, "Loading courses…", {
       showSearch: false
     });
   }
@@ -601,31 +601,31 @@ export async function refreshCoursesAndSelection() {
   try {
     appState.courses = await window.qh.canvas.getCourses();
     loadedCourses = true;
-    syncDownloadDropdownSelection();
-    if (!appState.download.selection) {
-      appState.download.modules = [];
-      appState.download.filesByDir = new Map();
-      renderActiveDownloadView();
+    syncCourseFilesDropdownSelection();
+    if (!appState.courseFiles.selection) {
+      appState.courseFiles.modules = [];
+      appState.courseFiles.filesByDir = new Map();
+      renderActiveCourseFilesView();
     }
     renderOrganizeRulesList();
     syncEditorCourseDropdown();
     refreshImportReviewCourseNames();
     refreshMissingFoldersPopupCourseNames();
   } catch (err) {
-    if (!appState.download.selection) {
-      renderActiveDownloadView();
+    if (!appState.courseFiles.selection) {
+      renderActiveCourseFilesView();
     }
     spawnError(getErrorMessage(err));
   } finally {
-    appState.download.isLoadingCourses = false;
-    updateDownloadControlsDisabled(downloadUi, appState.download);
+    appState.courseFiles.isLoadingCourses = false;
+    updateCourseFilesControlsDisabled(courseFilesUi, appState.courseFiles);
   }
 
-  if (!loadedCourses || !appState.download.selection) return;
+  if (!loadedCourses || !appState.courseFiles.selection) return;
 
-  if (appState.download.selection.kind === "course") {
-    await selectCourseForDownload(appState.download.selection.id);
-  } else if (appState.download.selection.kind === "rule") {
-    await selectRuleForDownload(appState.download.selection.id);
+  if (appState.courseFiles.selection.kind === "course") {
+    await selectCourseForCourseFiles(appState.courseFiles.selection.id);
+  } else if (appState.courseFiles.selection.kind === "rule") {
+    await selectRuleForCourseFiles(appState.courseFiles.selection.id);
   }
 }

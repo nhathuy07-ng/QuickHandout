@@ -10,10 +10,10 @@ import {
 import { spawnSuccess, spawnWarn } from "../ui/toast-ui.js";
 import {
   refreshCoursesAndSelection,
-  renderActiveDownloadView,
-  syncDownloadDropdownSelection,
-  syncDownloadTabAfterRuleChange
-} from "./download-actions.js";
+  renderActiveCourseFilesView,
+  syncCourseFilesDropdownSelection,
+  syncCourseFilesTabAfterRuleChange
+} from "./course-files-actions.js";
 import {
   checkMissingRuleFoldersOnStartup,
   dismissMissingFoldersPopup
@@ -44,7 +44,7 @@ export async function handleNetworkConnectivityChange() {
       action: {
         label: "Course files",
         onClick: () => {
-          switchActiveTab("download");
+          switchActiveTab("course-files");
         }
       }
     });
@@ -54,7 +54,7 @@ export async function handleNetworkConnectivityChange() {
 async function reloadRulesFromStore() {
   appState.rules = await window.qh.store.getRules();
   renderOrganizeRulesList();
-  await syncDownloadTabAfterRuleChange();
+  await syncCourseFilesTabAfterRuleChange();
 }
 
 async function bootstrapSignedInSession() {
@@ -113,21 +113,21 @@ export async function submitSignIn(rawCanvasUrl) {
 export async function signOutUser() {
   await window.qh.auth.signOut();
   appState.courses = [];
-  appState.download.selection = null;
-  appState.download.currentRule = undefined;
-  appState.download.modules = [];
-  appState.download.filesByDir = new Map();
-  appState.download.defaultDownloadsDir = null;
-  appState.download.searchQuery = "";
-  syncDownloadDropdownSelection();
-  renderActiveDownloadView();
+  appState.courseFiles.selection = null;
+  appState.courseFiles.currentRule = undefined;
+  appState.courseFiles.modules = [];
+  appState.courseFiles.filesByDir = new Map();
+  appState.courseFiles.defaultDownloadsDir = null;
+  appState.courseFiles.searchQuery = "";
+  syncCourseFilesDropdownSelection();
+  renderActiveCourseFilesView();
 
   const status = await window.qh.auth.getStatus();
   await applyAuthStatus(status);
 }
 
 export async function initializeAuthSession() {
-  renderActiveDownloadView();
+  renderActiveCourseFilesView();
   renderOrganizeRulesList();
   appState.isOnline = await window.qh.net.isOnline();
   const status = await window.qh.auth.getStatus();

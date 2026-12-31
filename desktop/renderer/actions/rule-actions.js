@@ -35,7 +35,7 @@ import {
   createDropdownSection,
   setDropdownSelection
 } from "../ui/searchable-dropdown-ui.js";
-import { syncDownloadTabAfterRuleChange } from "./download-actions.js";
+import { syncCourseFilesTabAfterRuleChange } from "./course-files-actions.js";
 
 export function showOrganizeScreen(screenName) {
   appState.organize.screen = screenName;
@@ -74,7 +74,7 @@ export async function persistAndSyncRules(nextRules) {
   await window.qh.store.saveRules(nextRules);
   appState.rules = nextRules;
   renderOrganizeRulesList();
-  await syncDownloadTabAfterRuleChange();
+  await syncCourseFilesTabAfterRuleChange();
 }
 
 export async function deleteSaveRule(ruleId) {
