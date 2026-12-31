@@ -16,6 +16,11 @@ import {
   syncCourseFilesTabAfterRuleChange
 } from "./course-files-actions.js";
 import {
+  refreshDownloadsView,
+  renderActiveDownloadsView,
+  syncDownloadsDropdownSelection
+} from "./downloads-actions.js";
+import {
   checkMissingRuleFoldersOnStartup,
   dismissMissingFoldersPopup
 } from "./missing-folders-actions.js";
@@ -24,6 +29,9 @@ import { renderOrganizeRulesList } from "./rule-actions.js";
 export function switchActiveTab(tabName) {
   appState.activeTab = tabName;
   renderActiveTabSelection(appState.ui.shell, tabName);
+  if (tabName === "downloads") {
+    refreshDownloadsView();
+  }
 }
 
 export async function handleNetworkConnectivityChange() {
@@ -34,10 +42,13 @@ export async function handleNetworkConnectivityChange() {
   if (!appState.auth.signedIn || online === wasOnline) return;
 
   if (!online) {
+    switchActiveTab("downloads");
     spawnWarn("Connection lost.", {
       action: {
         label: "Downloads",
-        onClick: () => {}
+        onClick: () => {
+          switchActiveTab("downloads");
+        }
       }
     });
   } else {
@@ -49,12 +60,16 @@ export async function handleNetworkConnectivityChange() {
         }
       }
     });
+    if (appState.courses.length === 0) {
+      await refreshCoursesAndSelection();
+    }
   }
 }
 
 async function reloadRulesFromStore() {
   appState.rules = await window.qh.store.getRules();
   renderOrganizeRulesList();
+  syncDownloadsDropdownSelection();
   await syncCourseFilesTabAfterRuleChange();
 }
 
@@ -62,7 +77,12 @@ async function bootstrapSignedInSession() {
   await loadCachedCourseNames();
   await reloadRulesFromStore();
   await checkMissingRuleFoldersOnStartup();
+  if (!appState.isOnline) {
+    switchActiveTab("downloads");
+    return;
+  }
   await refreshCoursesAndSelection();
+  syncDownloadsDropdownSelection();
 }
 
 async function applyAuthStatus(status) {
@@ -79,7 +99,9 @@ async function applyAuthStatus(status) {
       spawnWarn("Connection lost.", {
         action: {
           label: "Downloads",
-          onClick: () => {}
+          onClick: () => {
+            switchActiveTab("downloads");
+          }
         }
       });
     }
@@ -123,6 +145,12 @@ export async function signOutUser() {
   appState.courseFiles.searchQuery = "";
   syncCourseFilesDropdownSelection();
   renderActiveCourseFilesView();
+
+  appState.downloads.selection = { kind: "all", id: "all" };
+  appState.downloads.courseGroups = [];
+  appState.downloads.searchQuery = "";
+  syncDownloadsDropdownSelection();
+  renderActiveDownloadsView();
 
   const status = await window.qh.auth.getStatus();
   await applyAuthStatus(status);

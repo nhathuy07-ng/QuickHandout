@@ -40,6 +40,10 @@ import {
   setDropdownSelection
 } from "../ui/searchable-dropdown-ui.js";
 import { spawnError, spawnSuccess } from "../ui/toast-ui.js";
+import {
+  renderActiveDownloadsView,
+  syncDownloadsDropdownSelection
+} from "./downloads-actions.js";
 import { refreshImportReviewCourseNames } from "./import-actions.js";
 import { refreshMissingFoldersPopupCourseNames } from "./missing-folders-actions.js";
 import {
@@ -641,6 +645,10 @@ export async function refreshCoursesAndSelection() {
     }
     renderOrganizeRulesList();
     syncEditorCourseDropdown();
+    syncDownloadsDropdownSelection();
+    if (appState.activeTab === "downloads") {
+      renderActiveDownloadsView();
+    }
     refreshImportReviewCourseNames();
     refreshMissingFoldersPopupCourseNames();
   } catch (err) {
