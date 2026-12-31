@@ -9,6 +9,7 @@ import {
 } from "../ui/auth-shell-ui.js";
 import { spawnSuccess, spawnWarn } from "../ui/toast-ui.js";
 import {
+  loadCachedCourseNames,
   refreshCoursesAndSelection,
   renderActiveCourseFilesView,
   syncCourseFilesDropdownSelection,
@@ -58,6 +59,7 @@ async function reloadRulesFromStore() {
 }
 
 async function bootstrapSignedInSession() {
+  await loadCachedCourseNames();
   await reloadRulesFromStore();
   await checkMissingRuleFoldersOnStartup();
   await refreshCoursesAndSelection();

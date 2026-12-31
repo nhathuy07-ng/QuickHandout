@@ -370,13 +370,47 @@ export function updateCourseFilesSearchQuery(nextQuery) {
   renderActiveCourseFilesView();
 }
 
+export async function loadCachedCourseNames() {
+  const cached = await window.qh.store.getCourseNameCache();
+  appState.courseNamesById =
+    cached && typeof cached === "object" && !Array.isArray(cached) ? { ...cached } : {};
+}
+
+async function saveCourseNameCacheFromState() {
+  const nextCache = { ...appState.courseNamesById };
+  for (const course of appState.courses) {
+    if (course && typeof course.id === "number" && typeof course.name === "string") {
+      nextCache[String(course.id)] = course.name;
+    }
+  }
+  appState.courseNamesById = nextCache;
+  await window.qh.store.saveCourseNameCache(nextCache);
+}
+
 export async function downloadUnorganizedFile(file, btnEl) {
   setButtonLoading(btnEl, true);
+
+  const selection = appState.courseFiles.selection;
+  const courseId =
+    selection?.kind === "course"
+      ? selection.id
+      : selection?.kind === "rule"
+        ? selection.courseId
+        : null;
+  const courseName =
+    courseId !== null ? formatCourseName(courseId, appState.courses, appState.courseNamesById) : "";
+  const parentModule = appState.courseFiles.modules.find((mod) =>
+    mod.files.some((f) => f.id === file.id || (f.url && f.url === file.url))
+  );
+  const moduleName = parentModule?.name ?? "";
 
   try {
     const res = await window.qh.fs.downloadDefault({
       fileApiUrl: file.url,
-      title: file.title
+      title: file.title,
+      courseId,
+      courseName,
+      moduleName
     });
     spawnSuccess(`Downloaded: ${res.filename}`);
     if (appState.courseFiles.currentRule === undefined && appState.courseFiles.selection) {
@@ -600,6 +634,7 @@ export async function refreshCoursesAndSelection() {
   let loadedCourses = false;
   try {
     appState.courses = await window.qh.canvas.getCourses();
+    await saveCourseNameCacheFromState();
     loadedCourses = true;
     syncCourseFilesDropdownSelection();
     if (!appState.courseFiles.selection) {

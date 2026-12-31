@@ -6,6 +6,7 @@ export const appState = {
     insecureStorage: false
   },
   courses: [],
+  courseNamesById: {}, // Record<string, string> cached courseId -> courseName mapping
   rules: [],
   isOnline: true,
   activeTab: "course-files", // "course-files" | "organize"

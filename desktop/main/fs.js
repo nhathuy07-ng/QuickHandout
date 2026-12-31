@@ -6,6 +6,7 @@ const { pipeline } = require("node:stream/promises");
 const { app, dialog, shell } = require("electron");
 const auth = require("./auth");
 const canvasApi = require("./canvas-api");
+const store = require("./store");
 const {
   resolveDownloadFilename,
   resolvePathInsideDir,
@@ -106,9 +107,17 @@ async function downloadToDir({ fileApiUrl, title, dirPath }) {
   return streamDownload(meta, title || "download", dirPath);
 }
 
-async function downloadDefault({ fileApiUrl, title }) {
+async function downloadDefault({ fileApiUrl, title, courseId, courseName, moduleName }) {
   const meta = await canvasApi.getFileMetadata(fileApiUrl);
-  return streamDownload(meta, title || "download", app.getPath("downloads"));
+  const result = await streamDownload(meta, title || "download", app.getPath("downloads"));
+  await store.recordUnorganizedDownload({
+    filename: result.filename,
+    title: title || result.filename,
+    courseId,
+    courseName,
+    moduleName
+  });
+  return result;
 }
 
 async function openFileInDir(dirPath, filename) {

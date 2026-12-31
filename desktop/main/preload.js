@@ -8,7 +8,9 @@ contextBridge.exposeInMainWorld("qh", {
   },
   store: {
     getRules: () => ipcRenderer.invoke("store:getRules"),
-    saveRules: (rules) => ipcRenderer.invoke("store:saveRules", rules)
+    saveRules: (rules) => ipcRenderer.invoke("store:saveRules", rules),
+    getCourseNameCache: () => ipcRenderer.invoke("store:getCourseNameCache"),
+    saveCourseNameCache: (courseNamesById) => ipcRenderer.invoke("store:saveCourseNameCache", courseNamesById)
   },
   canvas: {
     getCourses: () => ipcRenderer.invoke("canvas:getCourses"),
