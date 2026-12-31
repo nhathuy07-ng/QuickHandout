@@ -18,7 +18,7 @@ export function createCourseFileSectionElement(moduleName, rowEntries) {
     }) => {
       const actionButtons = [];
 
-      if (ruleEntries.length > 0 && hasAnyOnDisk) {
+      if (hasAnyOnDisk) {
         const openBtn = document.createElement("button");
         openBtn.type = "button";
         openBtn.className = "btn";

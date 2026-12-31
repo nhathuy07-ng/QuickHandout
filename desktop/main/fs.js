@@ -39,6 +39,12 @@ async function listFiles(dirPath) {
   return entries.filter((e) => e.isFile()).map((e) => e.name);
 }
 
+async function scanDefaultDownloads() {
+  const dirPath = app.getPath("downloads");
+  const files = await listFiles(dirPath);
+  return { dirPath, files };
+}
+
 async function streamDownload(meta, baseName, dirPath) {
   const baseUrl = auth.getBaseUrl();
   const isSameOrigin = Boolean(baseUrl && new URL(meta.url, baseUrl).origin === baseUrl);
@@ -108,6 +114,7 @@ module.exports = {
   pickDirectory,
   dirExists,
   listFiles,
+  scanDefaultDownloads,
   downloadToDir,
   downloadDefault,
   openFileInDir

@@ -117,6 +117,7 @@ export async function signOutUser() {
   appState.download.currentRule = undefined;
   appState.download.modules = [];
   appState.download.filesByDir = new Map();
+  appState.download.defaultDownloadsDir = null;
   appState.download.searchQuery = "";
   syncDownloadDropdownSelection();
   renderActiveDownloadView();

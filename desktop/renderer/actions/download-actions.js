@@ -123,16 +123,21 @@ export function syncDownloadDropdownSelection() {
 
 async function scanCourseRuleDirectories(courseId) {
   const dirs = collectCourseRuleDirectories(courseId, appState.rules);
-  const nextMap = new Map();
+  const targetMap = appState.download.filesByDir;
 
   await Promise.all(
     dirs.map(async (dirPath) => {
       const files = await window.qh.fs.listFiles(dirPath);
-      nextMap.set(dirPath, new Set(files));
+      targetMap.set(dirPath, new Set(files));
     })
   );
+}
 
-  appState.download.filesByDir = nextMap;
+async function scanUnorganizedDownloadDirectory() {
+  const targetMap = appState.download.filesByDir;
+  const { dirPath, files } = await window.qh.fs.scanDefaultDownloads();
+  appState.download.defaultDownloadsDir = dirPath;
+  targetMap.set(dirPath, new Set(files));
 }
 
 async function scanSingleRuleDirectory(rule) {
@@ -149,7 +154,11 @@ async function rescanActiveDownloadDirectories() {
   if (!selection) return;
 
   if (currentRule === undefined) {
-    await scanCourseRuleDirectories(selection.id);
+    appState.download.filesByDir = new Map();
+    await Promise.all([
+      scanCourseRuleDirectories(selection.id),
+      scanUnorganizedDownloadDirectory()
+    ]);
     return;
   }
 
@@ -178,7 +187,13 @@ function renderSelectedCourseFiles(courseId) {
         };
       });
 
-      const hasAnyOnDisk = ruleEntries.some((entry) => entry.existsOnDisk);
+      const defaultDirFiles = appState.download.defaultDownloadsDir
+        ? appState.download.filesByDir.get(appState.download.defaultDownloadsDir)
+        : null;
+      const hasAnyOnDisk =
+        ruleEntries.length > 0
+          ? ruleEntries.some((entry) => entry.existsOnDisk)
+          : Boolean(defaultDirFiles && defaultDirFiles.has(file.title));
       const allExistOnDisk =
         ruleEntries.length > 0 && ruleEntries.every((entry) => entry.existsOnDisk);
       const destinationText = matchingRules.map((rule) => rule.name).join(", ");
@@ -295,7 +310,8 @@ export async function selectCourseForDownload(courseId) {
   try {
     const [modules] = await Promise.all([
       window.qh.canvas.getCourseFileModules(courseId),
-      scanCourseRuleDirectories(courseId)
+      scanCourseRuleDirectories(courseId),
+      scanUnorganizedDownloadDirectory()
     ]);
     if (loadId !== appState.download.activeLoadId) return;
 
@@ -354,6 +370,10 @@ export async function downloadUnorganizedFile(file, btnEl) {
       title: file.title
     });
     spawnSuccess(`Downloaded: ${res.filename}`);
+    if (appState.download.currentRule === undefined && appState.download.selection) {
+      await scanUnorganizedDownloadDirectory();
+      renderActiveDownloadView();
+    }
   } catch (err) {
     spawnError(getErrorMessage(err));
   } finally {
@@ -421,7 +441,12 @@ export async function redownloadFileWithRule(file, rule, btnEl) {
 }
 
 export async function handleCourseFileOpenClick(file, ruleEntries, triggerBtnEl) {
-  if (ruleEntries.length === 0) return;
+  if (ruleEntries.length === 0) {
+    if (appState.download.defaultDownloadsDir) {
+      await openSavedOrganizedFile(appState.download.defaultDownloadsDir, file.title);
+    }
+    return;
+  }
 
   if (ruleEntries.length === 1) {
     const [only] = ruleEntries;
