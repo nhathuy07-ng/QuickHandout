@@ -496,6 +496,27 @@ main > [role="tabpanel"] {
   overflow-y: auto;
 }
 
+.course-group-section {
+  margin-top: 18px;
+}
+
+.course-group-section:first-child {
+  margin-top: 4px;
+}
+
+.course-group-heading {
+  margin: 0 0 8px;
+  font-size: 13px;
+  font-weight: 700;
+  color: var(--fg);
+}
+
+.course-group-section .module-section {
+  margin-top: 10px;
+  padding-left: 10px;
+  border-left: 2px solid var(--border);
+}
+
 .module-section {
   margin-top: 14px;
 }

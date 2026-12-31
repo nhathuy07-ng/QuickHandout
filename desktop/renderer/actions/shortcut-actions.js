@@ -1,4 +1,5 @@
 import { updateCourseFilesSearchQuery } from "./course-files-actions.js";
+import { updateDownloadsSearchQuery } from "./downloads-actions.js";
 import { updateRuleListSearchQuery } from "./rule-actions.js";
 import { appState } from "../state/app-state.js";
 import { openDropdown } from "../ui/searchable-dropdown-ui.js";
@@ -18,6 +19,11 @@ export function handleFindShortcut() {
     }
     if (courseFilesUi.searchInputEl.hidden) return false;
     courseFilesUi.searchInputEl.focus();
+    return true;
+  }
+
+  if (appState.activeTab === "downloads") {
+    appState.ui.downloadsTab.searchInputEl.focus();
     return true;
   }
 
@@ -43,6 +49,14 @@ export function handleQuickTypeKey(char) {
     courseFilesUi.searchInputEl.focus();
     courseFilesUi.searchInputEl.value += char;
     updateCourseFilesSearchQuery(courseFilesUi.searchInputEl.value);
+    return true;
+  }
+
+  if (appState.activeTab === "downloads") {
+    const { searchInputEl } = appState.ui.downloadsTab;
+    searchInputEl.focus();
+    searchInputEl.value += char;
+    updateDownloadsSearchQuery(searchInputEl.value);
     return true;
   }
 

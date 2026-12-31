@@ -61,6 +61,7 @@ function registerIpc() {
   ipcMain.handle("store:saveCourseNameCache", (_event, courseNamesById) =>
     store.saveCourseNameCache(courseNamesById)
   );
+  ipcMain.handle("store:getUnorganizedDownloads", () => store.getUnorganizedDownloads());
 
   ipcMain.handle("canvas:getCourses", () => canvasApi.getCourses());
   ipcMain.handle("canvas:getCourseFileModules", (_event, courseId) =>

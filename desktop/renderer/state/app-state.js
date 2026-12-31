@@ -9,7 +9,7 @@ export const appState = {
   courseNamesById: {}, // Record<string, string> cached courseId -> courseName mapping
   rules: [],
   isOnline: true,
-  activeTab: "course-files", // "course-files" | "organize"
+  activeTab: "course-files", // "course-files" | "downloads" | "organize"
 
   courseFiles: {
     selection: null, // { kind: "course", id: number } | { kind: "rule", id: string, courseId: number } | null
@@ -21,6 +21,15 @@ export const appState = {
     activeLoadId: 0,
     isLoadingCourses: false,
     isBatchRunning: false
+  },
+
+  downloads: {
+    selection: { kind: "all", id: "all" }, // { kind: "all", id: "all" } | { kind: "downloads-folder", id: "downloads" } | { kind: "rule", id: string, courseId: number }
+    downloadsDir: null,
+    courseGroups: [],
+    searchQuery: "",
+    activeScanId: 0,
+    isScanning: false
   },
 
   organize: {
@@ -48,6 +57,7 @@ export const appState = {
   ui: {
     shell: null,
     courseFilesTab: null,
+    downloadsTab: null,
     organizeTab: null,
     organizeList: null,
     ruleEditor: null,
