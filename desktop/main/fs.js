@@ -33,6 +33,16 @@ async function dirExists(dirPath) {
   }
 }
 
+async function fileExistsInDir(dirPath, filename) {
+  try {
+    const targetPath = resolvePathInsideDir(dirPath, filename);
+    const stat = await fsp.stat(targetPath);
+    return stat.isFile();
+  } catch {
+    return false;
+  }
+}
+
 async function listFiles(dirPath) {
   if (!(await dirExists(dirPath))) return [];
   const entries = await fsp.readdir(dirPath, { withFileTypes: true });
@@ -113,6 +123,7 @@ async function openFileInDir(dirPath, filename) {
 module.exports = {
   pickDirectory,
   dirExists,
+  fileExistsInDir,
   listFiles,
   scanDefaultDownloads,
   downloadToDir,

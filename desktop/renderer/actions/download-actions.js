@@ -52,6 +52,14 @@ export function openExternalCanvasUrl(url) {
 }
 
 export async function openSavedOrganizedFile(dirPath, filename) {
+  const exists = await window.qh.fs.fileExistsInDir(dirPath, filename);
+  if (!exists) {
+    spawnError(`File not found on disk: ${filename}`);
+    await rescanActiveDownloadDirectories();
+    renderActiveDownloadView();
+    return;
+  }
+
   const err = await window.qh.fs.openFileInDir(dirPath, filename);
   if (err) {
     spawnError(`Could not open file: ${err}`);
@@ -159,10 +167,11 @@ async function rescanActiveDownloadDirectories() {
       scanCourseRuleDirectories(selection.id),
       scanUnorganizedDownloadDirectory()
     ]);
-    return;
+  
+  } else {
+    await scanSingleRuleDirectory(currentRule);
   }
 
-  await scanSingleRuleDirectory(currentRule);
 }
 
 function renderSelectedCourseFiles(courseId) {

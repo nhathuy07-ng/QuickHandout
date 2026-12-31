@@ -65,6 +65,9 @@ function registerIpc() {
 
   ipcMain.handle("fs:pickDirectory", () => fsOps.pickDirectory(mainWindow));
   ipcMain.handle("fs:dirExists", (_event, dirPath) => fsOps.dirExists(dirPath));
+  ipcMain.handle("fs:fileExistsInDir", (_event, dirPath, filename) =>
+    fsOps.fileExistsInDir(dirPath, filename)
+  );
   ipcMain.handle("fs:listFiles", (_event, dirPath) => fsOps.listFiles(dirPath));
   ipcMain.handle("fs:scanDefaultDownloads", () => fsOps.scanDefaultDownloads());
   ipcMain.handle("fs:downloadToDir", (_event, payload) => fsOps.downloadToDir(payload));
