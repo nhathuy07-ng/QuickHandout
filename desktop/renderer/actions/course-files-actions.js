@@ -15,7 +15,7 @@ import {
   getErrorMessage,
   pluralize
 } from "../core/formatters.js";
-import { filterRulesByQuery, formatRuleCondition } from "../core/rules-model.js";
+import { listSaveRulesForDropdown } from "../core/rules-model.js";
 import { appState } from "../state/app-state.js";
 import { createCourseFileSectionElement } from "../ui/course-files-view-ui.js";
 import { buildEmphasisElement, setButtonLoading } from "../ui/dom-helpers.js";
@@ -69,7 +69,12 @@ export async function openSavedOrganizedFile(dirPath, filename) {
 export function filterCourseFilesDropdownOptions(rawQuery = "") {
   const { dropdown } = appState.ui.courseFilesTab;
   const matchingCourses = filterCoursesByQuery(appState.courses, rawQuery);
-  const matchingRules = filterRulesByQuery(appState.rules, appState.courses, rawQuery);
+  const ruleSpecs = listSaveRulesForDropdown(
+    appState.rules,
+    appState.courses,
+    rawQuery,
+    appState.courseNamesById
+  );
 
   const sections = [
     createDropdownSection(
@@ -81,15 +86,7 @@ export function filterCourseFilesDropdownOptions(rawQuery = "") {
         sublabel: course.course_code || ""
       }))
     ),
-    createDropdownSection(
-      dropdown,
-      "Save rules",
-      matchingRules.map((rule) => ({
-        value: { kind: "rule", id: rule.id, courseId: rule.courseId },
-        label: rule.name,
-        sublabel: `${formatCourseName(rule.courseId, appState.courses)} · ${formatRuleCondition(rule)}`
-      }))
-    )
+    createDropdownSection(dropdown, "Save rules", ruleSpecs)
   ];
 
   const hasSourceItems = appState.courses.length > 0 || appState.rules.length > 0;

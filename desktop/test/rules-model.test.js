@@ -8,6 +8,7 @@ test("rules-model handles CRUD, validation, search, export, import, and missing-
     deduplicateRuleName,
     filterRulesByQuery,
     formatRuleCondition,
+    listSaveRulesForDropdown,
     mergeImportedRules,
     parseImportedRulesJson,
     removeRuleFromList,
@@ -90,6 +91,25 @@ test("rules-model handles CRUD, validation, search, export, import, and missing-
   assert.equal(filterRulesByQuery(updated.nextRules, courses, "operating").length, 2);
   assert.equal(filterRulesByQuery(updated.nextRules, courses, "starts with").length, 1);
   assert.equal(formatRuleCondition(updated.rule), 'Contains: "Deck"');
+
+  const liveDropdownSpecs = listSaveRulesForDropdown(updated.nextRules, courses, "operating");
+  assert.equal(liveDropdownSpecs.length, 2);
+  assert.equal(liveDropdownSpecs[0].label, "Slides");
+  assert.equal(liveDropdownSpecs[0].sublabel, 'Operating Systems · Contains: "Deck"');
+  assert.deepEqual(liveDropdownSpecs[0].value, {
+    kind: "rule",
+    id: updated.rule.id,
+    courseId: 10
+  });
+
+  const cachedDropdownSpecs = listSaveRulesForDropdown(
+    updated.nextRules,
+    [],
+    "cached",
+    { "10": "Cached OS" }
+  );
+  assert.equal(cachedDropdownSpecs.length, 2);
+  assert.equal(cachedDropdownSpecs[0].sublabel, 'Cached OS · Contains: "Deck"');
 
   // Export omits folderPath/folderName; import restores pending rules with null folders
   const exported = serializeRulesForExport(updated.nextRules);

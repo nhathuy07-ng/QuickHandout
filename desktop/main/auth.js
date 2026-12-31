@@ -1,6 +1,6 @@
 const fs = require("node:fs/promises");
 const path = require("node:path");
-const { app, BrowserWindow, safeStorage, session } = require("electron");
+const { app, BrowserWindow, net, safeStorage, session } = require("electron");
 const { writeJsonAtomic } = require("./helpers/atomic-file");
 const { buildCookieHeader, normalizeCanvasUrl } = require("./helpers/url-utils");
 
@@ -47,16 +47,18 @@ async function probeSelf(baseUrl, cookies) {
   return user && typeof user.id === "number" ? user : null;
 }
 
-async function persistAuth(baseUrl, cookies) {
+async function persistAuth(baseUrl, cookies, userName = null) {
   const savedAt = Date.now();
   const encrypted = safeStorage.isEncryptionAvailable();
 
   const envelope = encrypted
     ? {
         encrypted: true,
-        payload: safeStorage.encryptString(JSON.stringify({ baseUrl, cookies, savedAt })).toString("base64")
+        payload: safeStorage.encryptString(
+          JSON.stringify({ baseUrl, cookies, userName, savedAt })
+        ).toString("base64")
       }
-    : { encrypted: false, payload: { baseUrl, cookies, savedAt } };
+    : { encrypted: false, payload: { baseUrl, cookies, userName, savedAt } };
 
   await writeJsonAtomic(authFilePath(), envelope);
   return !encrypted;
@@ -84,6 +86,16 @@ async function loadAuth() {
     const stored = await readStoredAuthData();
     const data = stored?.data;
     if (!stored || !data?.baseUrl || !Array.isArray(data?.cookies)) {
+      return getStatus();
+    }
+
+    if (!net.isOnline()) {
+      authState = {
+        baseUrl: data.baseUrl,
+        cookies: data.cookies,
+        userName: data.userName || "Offline session",
+        insecureStorage: stored.insecureStorage
+      };
       return getStatus();
     }
 
@@ -165,11 +177,12 @@ function signIn(rawUrl, parentWindow) {
         if (!user) return;
 
         finished = true;
-        const insecureStorage = await persistAuth(baseUrl, cookies);
+        const userName = formatCanvasUserName(user);
+        const insecureStorage = await persistAuth(baseUrl, cookies, userName);
         authState = {
           baseUrl,
           cookies,
-          userName: formatCanvasUserName(user),
+          userName,
           insecureStorage
         };
 
