@@ -51,6 +51,7 @@ jobs:
             - name: Build
               working-directory: ./desktop
               run: npx electron-builder --windows -c.extraMetadata.version=${{ steps.version.outputs.clean_tag }}
+              shell: bash
             - name: Create Release
               uses: softprops/action-gh-release@v3
               with:
