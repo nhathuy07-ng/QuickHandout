@@ -140,7 +140,6 @@ export function buildCourseFilesTabUi(containerEl) {
   return {
     containerEl,
     refreshBtnEl,
-    signOutBtnEl,
     batchBarEl,
     searchInputEl,
     listAreaEl,
