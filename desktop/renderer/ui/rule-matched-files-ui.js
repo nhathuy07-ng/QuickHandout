@@ -1,12 +1,14 @@
 import {
+  cancelActiveRuleBatchDownload,
   downloadFileWithRule,
   downloadMissingFilesWithRule,
   downloadUnorganizedFile,
   openExternalCanvasUrl,
   openSavedOrganizedFile,
   redownloadAllFilesWithRule,
-  redownloadFileWithRule
-} from "../actions/download-actions.js";
+  redownloadFileWithRule,
+  showSavedOrganizedFileInFolder
+} from "../actions/course-files-actions.js";
 import { buildIconButton } from "./dom-helpers.js";
 import { createFileRowElement, createModuleSectionElement } from "./file-row-ui.js";
 
@@ -14,26 +16,48 @@ export function renderRuleBatchBar(
   batchBarEl,
   rule,
   { isComplete, allFiles, missingFiles },
-  isBatchRunning
+  batchState
 ) {
   batchBarEl.textContent = "";
   batchBarEl.hidden = false;
-  batchBarEl.className = "batch-bar"
+  batchBarEl.className = "batch-bar";
+
+  if (batchState) {
+    const cancelBtn = document.createElement("button");
+    cancelBtn.type = "button";
+    cancelBtn.className = "btn";
+    cancelBtn.textContent = batchState.cancelRequested ? "Cancelling…" : "Cancel";
+    cancelBtn.disabled = Boolean(batchState.cancelRequested);
+    cancelBtn.addEventListener("click", () => {
+      cancelActiveRuleBatchDownload();
+    });
+
+    const statusEl = document.createElement("span");
+    statusEl.className = "batch-status";
+    statusEl.setAttribute("role", "status");
+    statusEl.setAttribute("aria-live", "polite");
+    statusEl.textContent = batchState.cancelRequested
+      ? `Cancelling… (${batchState.completed}/${batchState.total})`
+      : `Downloading ${batchState.completed}/${batchState.total}…`;
+
+    batchBarEl.append(cancelBtn, statusEl);
+    return;
+  }
 
   const downloadMissingBtn = document.createElement("button");
   downloadMissingBtn.type = "button";
   downloadMissingBtn.className = "btn btn-primary";
   downloadMissingBtn.textContent = "Download missing only";
-  downloadMissingBtn.disabled = !isComplete || isBatchRunning || missingFiles.length === 0;
+  downloadMissingBtn.disabled = !isComplete || missingFiles.length === 0;
   downloadMissingBtn.addEventListener("click", () => {
-    downloadMissingFilesWithRule(rule, missingFiles);
+    downloadMissingFilesWithRule(rule);
   });
 
   const redownloadAllBtn = document.createElement("button");
   redownloadAllBtn.type = "button";
   redownloadAllBtn.className = "btn";
   redownloadAllBtn.textContent = "Re-download all";
-  redownloadAllBtn.disabled = !isComplete || isBatchRunning || allFiles.length === 0;
+  redownloadAllBtn.disabled = !isComplete || allFiles.length === 0;
   redownloadAllBtn.addEventListener("click", () => {
     redownloadAllFilesWithRule(rule, allFiles);
   });
@@ -54,6 +78,20 @@ export function createRuleMatchedFileSectionElement(moduleName, rule, isComplete
         openSavedOrganizedFile(rule.folderPath, file.title);
       });
       actionButtons.push(openBtn);
+
+      actionButtons.push(
+        buildIconButton(
+          "folder-open",
+          "",
+          () => {
+            showSavedOrganizedFileInFolder(rule.folderPath, file.title);
+          },
+          {
+            title: "Open containing folder",
+            ariaLabel: "Open containing folder"
+          }
+        )
+      );
     }
 
     if (file.url) {

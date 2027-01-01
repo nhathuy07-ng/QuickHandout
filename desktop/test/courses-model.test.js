@@ -17,6 +17,7 @@ test("courses-model formats names and filters courses/modules", async () => {
 
   assert.equal(formatCourseName(10, courses), "Operating Systems");
   assert.equal(formatCourseName(99, courses), "Unknown course #99");
+  assert.equal(formatCourseName(99, [], { "99": "Cached Course" }), "Cached Course");
 
   assert.equal(filterCoursesByQuery(courses, "math").length, 1);
   assert.equal(filterCoursesByQuery(courses, "10")[0].id, 10);

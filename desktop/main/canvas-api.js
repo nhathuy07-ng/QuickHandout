@@ -1,20 +1,26 @@
+const { net } = require("electron");
 const auth = require("./auth");
 const { parseNextLink } = require("./helpers/url-utils");
 
-async function fetchCanvasResponse(urlOrPath, { contextLabel = "" } = {}) {
-  const baseUrl = auth.getBaseUrl();
-  if (!baseUrl) {
+async function fetchCanvasResponse(urlOrPath, { contextLabel = "", signal } = {}) {
+  if (!net.isOnline()) {
+    throw new Error("You are offline. Canvas is unavailable.");
+  }
+
+  const instanceUrl = auth.getInstanceUrl();
+  if (!instanceUrl) {
     throw new Error("Not signed in to Canvas.");
   }
 
-  const resolved = new URL(urlOrPath, baseUrl);
-  if (resolved.origin !== baseUrl) {
+  const resolved = new URL(urlOrPath, instanceUrl);
+  if (resolved.origin !== instanceUrl) {
     throw new Error("Refusing cross-origin Canvas API URL.");
   }
 
   const res = await fetch(resolved.toString(), {
     method: "GET",
-    headers: auth.getAuthHeaders()
+    headers: auth.getAuthHeaders(),
+    signal
   });
 
   if (res.status === 401 || res.status === 403) {
@@ -25,7 +31,7 @@ async function fetchCanvasResponse(urlOrPath, { contextLabel = "" } = {}) {
     throw new Error(`Canvas API returned HTTP ${res.status}${suffix}.`);
   }
 
-  return { res, baseUrl };
+  return { res, instanceUrl };
 }
 
 async function fetchPaginated(pathAndQuery) {
@@ -33,7 +39,7 @@ async function fetchPaginated(pathAndQuery) {
   let nextTarget = pathAndQuery;
 
   while (nextTarget) {
-    const { res, baseUrl } = await fetchCanvasResponse(nextTarget);
+    const { res, instanceUrl } = await fetchCanvasResponse(nextTarget);
     const page = await res.json();
     if (!Array.isArray(page)) {
       throw new Error("Expected an array response from Canvas API.");
@@ -42,8 +48,8 @@ async function fetchPaginated(pathAndQuery) {
 
     const candidate = parseNextLink(res.headers.get("Link"));
     if (candidate) {
-      const parsed = new URL(candidate, baseUrl);
-      nextTarget = parsed.origin === baseUrl ? parsed.toString() : null;
+      const parsed = new URL(candidate, instanceUrl);
+      nextTarget = parsed.origin === instanceUrl ? parsed.toString() : null;
     } else {
       nextTarget = null;
     }
@@ -109,8 +115,11 @@ async function getCourseFileModules(courseId) {
   return result;
 }
 
-async function getFileMetadata(fileApiUrl) {
-  const { res } = await fetchCanvasResponse(fileApiUrl, { contextLabel: "file metadata" });
+async function getFileMetadata(fileApiUrl, { signal } = {}) {
+  const { res } = await fetchCanvasResponse(fileApiUrl, {
+    contextLabel: "file metadata",
+    signal
+  });
   const data = await res.json();
   if (!data?.url) {
     throw new Error("Canvas file metadata did not include a download URL.");

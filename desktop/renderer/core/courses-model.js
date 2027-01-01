@@ -1,8 +1,14 @@
 import { isRuleComplete, matchRule } from "./filter-matcher.js";
 
-export function formatCourseName(courseId, courses) {
+export function formatCourseName(courseId, courses, courseNamesById = null) {
   const list = Array.isArray(courses) ? courses : [];
-  return list.find((c) => c.id === courseId)?.name ?? `Unknown course #${courseId}`;
+  const live = list.find((c) => c.id === courseId)?.name;
+  if (live) return live;
+  const cached =
+    courseNamesById && typeof courseNamesById[String(courseId)] === "string"
+      ? courseNamesById[String(courseId)]
+      : null;
+  return cached ?? `Unknown course #${courseId}`;
 }
 
 export function filterCoursesByQuery(courses, rawQuery) {

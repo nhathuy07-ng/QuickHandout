@@ -35,7 +35,11 @@ import {
   createDropdownSection,
   setDropdownSelection
 } from "../ui/searchable-dropdown-ui.js";
-import { syncDownloadTabAfterRuleChange } from "./download-actions.js";
+import { syncCourseFilesTabAfterRuleChange } from "./course-files-actions.js";
+import {
+  refreshDownloadsView,
+  syncDownloadsDropdownSelection
+} from "./downloads-actions.js";
 
 export function showOrganizeScreen(screenName) {
   appState.organize.screen = screenName;
@@ -74,7 +78,11 @@ export async function persistAndSyncRules(nextRules) {
   await window.qh.store.saveRules(nextRules);
   appState.rules = nextRules;
   renderOrganizeRulesList();
-  await syncDownloadTabAfterRuleChange();
+  syncDownloadsDropdownSelection();
+  await syncCourseFilesTabAfterRuleChange();
+  if (appState.activeTab === "downloads") {
+    await refreshDownloadsView();
+  }
 }
 
 export async function deleteSaveRule(ruleId) {

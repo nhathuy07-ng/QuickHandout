@@ -23,13 +23,13 @@ export function formatRuleCondition(rule) {
   return `${typeLabel}: "${rule.filterValue}"`;
 }
 
-export function filterRulesByQuery(rules, courses, rawQuery) {
+export function filterRulesByQuery(rules, courses, rawQuery, courseNamesById = null) {
   const list = Array.isArray(rules) ? rules : [];
   const q = typeof rawQuery === "string" ? rawQuery.trim().toLowerCase() : "";
   if (!q) return [...list];
 
   return list.filter((rule) => {
-    const courseName = formatCourseName(rule.courseId, courses).toLowerCase();
+    const courseName = formatCourseName(rule.courseId, courses, courseNamesById).toLowerCase();
     const typeLabel = (FILTER_TYPE_LABELS[rule.filterType] ?? rule.filterType).toLowerCase();
     return (
       rule.name.toLowerCase().includes(q) ||
@@ -38,6 +38,14 @@ export function filterRulesByQuery(rules, courses, rawQuery) {
       (rule.filterValue ?? "").toLowerCase().includes(q)
     );
   });
+}
+
+export function listSaveRulesForDropdown(rules, courses, rawQuery = "", courseNamesById = null) {
+  return filterRulesByQuery(rules, courses, rawQuery, courseNamesById).map((rule) => ({
+    value: { kind: "rule", id: rule.id, courseId: rule.courseId },
+    label: rule.name,
+    sublabel: `${formatCourseName(rule.courseId, courses, courseNamesById)} · ${formatRuleCondition(rule)}`
+  }));
 }
 
 function validateCommonRuleFields({ name, courseId, filterType, filterValue }) {

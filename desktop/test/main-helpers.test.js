@@ -9,9 +9,13 @@ const {
   ensureFileExtension,
   getFileExtension,
   getFilenameFromDisposition,
+  getInstanceDirKey,
+  getProfilePartition,
+  normalizeUserId,
   resolveDownloadFilename,
   resolvePathInsideDir,
   resolvePinnedUserDataPath,
+  resolveProfileDir,
   resolveSafeTarget,
   sanitizeFilename
 } = require("../main/helpers/file-paths");
@@ -125,4 +129,41 @@ test("writeJsonAtomic writes formatted JSON without leaving temp files", async (
   } finally {
     await fsp.rm(tmpDir, { recursive: true, force: true });
   }
+});
+
+test("profile path and partition helpers isolate instances and users safely", () => {
+  const keyA = getInstanceDirKey("https://school.instructure.com");
+  const keyA2 = getInstanceDirKey("school.instructure.com/courses/42");
+  const keyHttp = getInstanceDirKey("http://school.instructure.com");
+  const keyPort = getInstanceDirKey("http://localhost:3000/login");
+
+  assert.equal(keyA, keyA2);
+  assert.match(keyA, /^school\.instructure\.com_[0-9a-f]{8}$/);
+  assert.notEqual(keyA, keyHttp);
+  assert.match(keyPort, /^localhost_3000_[0-9a-f]{8}$/);
+
+  assert.equal(normalizeUserId(12345), 12345);
+  assert.equal(normalizeUserId("12345"), 12345);
+  assert.throws(() => normalizeUserId(0), /Invalid Canvas user ID/);
+  assert.throws(() => normalizeUserId(-5), /Invalid Canvas user ID/);
+  assert.throws(() => normalizeUserId("../1"), /Invalid Canvas user ID/);
+  assert.throws(() => normalizeUserId(null), /Invalid Canvas user ID/);
+
+  const userDataDir = path.resolve("/tmp/qh-userdata");
+  const profileDir = resolveProfileDir(userDataDir, {
+    instanceUrl: "https://school.instructure.com",
+    userId: 987
+  });
+  assert.equal(profileDir, path.join(userDataDir, "profiles", keyA, "987"));
+  assert.throws(
+    () => resolveProfileDir(userDataDir, { instanceUrl: "https://school.instructure.com", userId: "../etc" }),
+    /Invalid Canvas user ID/
+  );
+
+  const part1 = getProfilePartition({ instanceUrl: "https://school.instructure.com", userId: 1 });
+  const part2 = getProfilePartition({ instanceUrl: "https://school.instructure.com", userId: 2 });
+  const partOtherHost = getProfilePartition({ instanceUrl: "https://other.instructure.com", userId: 1 });
+  assert.match(part1, /^persist:canvas_[0-9a-f]{16}$/);
+  assert.notEqual(part1, part2);
+  assert.notEqual(part1, partOtherHost);
 });

@@ -1,4 +1,6 @@
+const crypto = require("node:crypto");
 const path = require("node:path");
+const { normalizeCanvasUrl } = require("./url-utils");
 
 function getFileExtension(name) {
   if (typeof name !== "string") return "";
@@ -84,6 +86,49 @@ function resolvePinnedUserDataPath({ platform, env, homedir, fallbackPath }) {
   }
 }
 
+function shortSha256(input, length = 8) {
+  return crypto.createHash("sha256").update(String(input)).digest("hex").slice(0, length);
+}
+
+function getInstanceDirKey(instanceUrl) {
+  const origin = normalizeCanvasUrl(instanceUrl);
+  const parsed = new URL(origin);
+  const safeHost = parsed.host
+    .toLowerCase()
+    .replace(/[^a-z0-9.-]+/g, "_")
+    .replace(/^_+|_+$/g, "") || "instance";
+  return `${safeHost}_${shortSha256(origin, 8)}`;
+}
+
+function normalizeUserId(userId) {
+  const numeric = typeof userId === "string" && /^\d+$/.test(userId) ? Number(userId) : userId;
+  if (!Number.isInteger(numeric) || numeric <= 0) {
+    throw new Error("Invalid Canvas user ID.");
+  }
+  return numeric;
+}
+
+function resolveProfileDir(userDataPath, { instanceUrl, userId } = {}) {
+  if (typeof userDataPath !== "string" || !userDataPath) {
+    throw new Error("Invalid userData directory.");
+  }
+  const instanceKey = getInstanceDirKey(instanceUrl);
+  const normalizedUserId = normalizeUserId(userId);
+  const profilesRoot = path.resolve(userDataPath, "profiles");
+  const targetDir = path.resolve(profilesRoot, instanceKey, String(normalizedUserId));
+  const prefix = profilesRoot.endsWith(path.sep) ? profilesRoot : `${profilesRoot}${path.sep}`;
+  if (!targetDir.startsWith(prefix)) {
+    throw new Error("Resolved profile path escapes the profiles directory.");
+  }
+  return targetDir;
+}
+
+function getProfilePartition({ instanceUrl, userId } = {}) {
+  const origin = normalizeCanvasUrl(instanceUrl);
+  const normalizedUserId = normalizeUserId(userId);
+  return `persist:canvas_${shortSha256(`${origin}|${normalizedUserId}`, 16)}`;
+}
+
 module.exports = {
   getFileExtension,
   getFilenameFromDisposition,
@@ -92,5 +137,9 @@ module.exports = {
   resolveDownloadFilename,
   resolvePathInsideDir,
   resolveSafeTarget,
-  resolvePinnedUserDataPath
+  resolvePinnedUserDataPath,
+  getInstanceDirKey,
+  normalizeUserId,
+  resolveProfileDir,
+  getProfilePartition
 };

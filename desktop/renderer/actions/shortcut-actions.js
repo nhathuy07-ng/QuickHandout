@@ -1,4 +1,5 @@
-import { updateDownloadSearchQuery } from "./download-actions.js";
+import { updateCourseFilesSearchQuery } from "./course-files-actions.js";
+import { updateDownloadsSearchQuery } from "./downloads-actions.js";
 import { updateRuleListSearchQuery } from "./rule-actions.js";
 import { appState } from "../state/app-state.js";
 import { openDropdown } from "../ui/searchable-dropdown-ui.js";
@@ -10,14 +11,19 @@ function canHandleGlobalShortcut() {
 export function handleFindShortcut() {
   if (!canHandleGlobalShortcut()) return false;
 
-  if (appState.activeTab === "download") {
-    const downloadUi = appState.ui.downloadTab;
-    if (!appState.download.selection) {
-      openDropdown(downloadUi.dropdown, "");
+  if (appState.activeTab === "course-files") {
+    const courseFilesUi = appState.ui.courseFilesTab;
+    if (!appState.courseFiles.selection) {
+      openDropdown(courseFilesUi.dropdown, "");
       return true;
     }
-    if (downloadUi.searchInputEl.hidden) return false;
-    downloadUi.searchInputEl.focus();
+    if (courseFilesUi.searchInputEl.hidden) return false;
+    courseFilesUi.searchInputEl.focus();
+    return true;
+  }
+
+  if (appState.activeTab === "downloads") {
+    appState.ui.downloadsTab.searchInputEl.focus();
     return true;
   }
 
@@ -33,16 +39,24 @@ export function handleFindShortcut() {
 export function handleQuickTypeKey(char) {
   if (!canHandleGlobalShortcut()) return false;
 
-  if (appState.activeTab === "download") {
-    const downloadUi = appState.ui.downloadTab;
-    if (!appState.download.selection) {
-      openDropdown(downloadUi.dropdown, char);
+  if (appState.activeTab === "course-files") {
+    const courseFilesUi = appState.ui.courseFilesTab;
+    if (!appState.courseFiles.selection) {
+      openDropdown(courseFilesUi.dropdown, char);
       return true;
     }
-    if (downloadUi.searchInputEl.hidden) return false;
-    downloadUi.searchInputEl.focus();
-    downloadUi.searchInputEl.value += char;
-    updateDownloadSearchQuery(downloadUi.searchInputEl.value);
+    if (courseFilesUi.searchInputEl.hidden) return false;
+    courseFilesUi.searchInputEl.focus();
+    courseFilesUi.searchInputEl.value += char;
+    updateCourseFilesSearchQuery(courseFilesUi.searchInputEl.value);
+    return true;
+  }
+
+  if (appState.activeTab === "downloads") {
+    const { searchInputEl } = appState.ui.downloadsTab;
+    searchInputEl.focus();
+    searchInputEl.value += char;
+    updateDownloadsSearchQuery(searchInputEl.value);
     return true;
   }
 
