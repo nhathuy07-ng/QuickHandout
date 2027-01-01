@@ -39,7 +39,7 @@ import {
   createDropdownSection,
   setDropdownSelection
 } from "../ui/searchable-dropdown-ui.js";
-import { spawnError, spawnSuccess } from "../ui/toast-ui.js";
+import { spawnError, spawnSuccess, spawnWarn } from "../ui/toast-ui.js";
 import {
   renderActiveDownloadsView,
   syncDownloadsDropdownSelection
@@ -51,6 +51,27 @@ import {
   renderOrganizeRulesList,
   syncEditorCourseDropdown
 } from "./rule-actions.js";
+
+let nextBatchId = 0;
+
+function syncCourseFilesControlsDisabled() {
+  updateCourseFilesControlsDisabled(appState.ui.courseFilesTab, {
+    isLoadingCourses: appState.courseFiles.isLoadingCourses,
+    isBatchRunning: Boolean(appState.courseFiles.batch)
+  });
+}
+
+function updateActiveRuleBatchBar(rule, batch) {
+  const courseFilesUi = appState.ui.courseFilesTab;
+  if (!courseFilesUi) return;
+  if (appState.courseFiles.currentRule?.id !== rule.id) return;
+  renderRuleBatchBar(
+    courseFilesUi.batchBarEl,
+    rule,
+    { isComplete: true, allFiles: [], missingFiles: [] },
+    batch
+  );
+}
 
 export function openExternalCanvasUrl(url) {
   window.qh.external.openUrl(url);
@@ -273,7 +294,7 @@ function renderSelectedRuleMatchedFiles(rule) {
       courseFilesUi.batchBarEl,
       rule,
       { isComplete, allFiles, missingFiles },
-      appState.courseFiles.isBatchRunning
+      appState.courseFiles.batch
     );
   }
 
@@ -580,60 +601,123 @@ export async function handleCourseFileDownloadClick(file, ruleEntries, triggerBt
   openRuleActionPopover(rulePopover, triggerBtnEl, optionEls);
 }
 
-async function runRuleBatchDownload(rule, files) {
-  const courseFilesUi = appState.ui.courseFilesTab;
-  appState.courseFiles.isBatchRunning = true;
-  updateCourseFilesControlsDisabled(courseFilesUi, appState.courseFiles);
-  renderActiveCourseFilesView();
+export function cancelActiveRuleBatchDownload() {
+  const batch = appState.courseFiles.batch;
+  if (!batch || batch.cancelRequested) return;
+
+  batch.cancelRequested = true;
+  if (appState.courseFiles.currentRule?.id === batch.ruleId) {
+    updateActiveRuleBatchBar(appState.courseFiles.currentRule, batch);
+  }
+
+  if (batch.activeRequestId) {
+    window.qh.fs.cancelDownload(batch.activeRequestId).catch(() => {});
+  }
+}
+
+async function runRuleBatchDownload(rule, files, kind) {
+  if (appState.courseFiles.batch) return;
+
+  const batch = {
+    id: ++nextBatchId,
+    kind,
+    ruleId: rule.id,
+    completed: 0,
+    total: files.length,
+    cancelRequested: false,
+    activeRequestId: null
+  };
+  appState.courseFiles.batch = batch;
+  syncCourseFilesControlsDisabled();
+  updateActiveRuleBatchBar(rule, batch);
 
   let succeeded = 0;
   let failed = 0;
+  let cancelled = false;
 
   try {
     for (let i = 0; i < files.length; i++) {
+      if (batch.cancelRequested || appState.courseFiles.batch?.id !== batch.id) {
+        cancelled = true;
+        break;
+      }
+
       const file = files[i];
+      const requestId = `batch-${batch.id}-${i}`;
+      batch.activeRequestId = requestId;
+
       try {
-        await window.qh.fs.downloadToDir({
+        const res = await window.qh.fs.downloadToDir({
           fileApiUrl: file.url,
           title: file.title,
-          dirPath: rule.folderPath
+          dirPath: rule.folderPath,
+          requestId
         });
+        batch.activeRequestId = null;
+        if (res?.cancelled || batch.cancelRequested) {
+          cancelled = true;
+          break;
+        }
         succeeded++;
       } catch {
+        batch.activeRequestId = null;
+        if (batch.cancelRequested) {
+          cancelled = true;
+          break;
+        }
         failed++;
       }
+
+      batch.completed = succeeded + failed;
+      updateActiveRuleBatchBar(rule, batch);
     }
 
-    await scanSingleRuleDirectory(rule);
-    if (failed === 0) {
-      spawnSuccess([
-        `Saved ${pluralize(succeeded, "file")} to `,
-        buildEmphasisElement(rule.name)
-      ]);
-    } else {
-      spawnError(`Downloaded ${succeeded}/${files.length} files (${failed} failed).`);
+    if (appState.courseFiles.batch?.id === batch.id) {
+      await scanSingleRuleDirectory(rule);
+      if (cancelled || batch.cancelRequested) {
+        if (succeeded > 0 && failed > 0) {
+          spawnWarn(
+            `Cancelled. Saved ${pluralize(succeeded, "file")} (${failed} failed) before stopping.`
+          );
+        } else if (succeeded > 0) {
+          spawnWarn(`Cancelled. Saved ${pluralize(succeeded, "file")} before stopping.`);
+        } else if (failed > 0) {
+          spawnWarn(`Download cancelled (${failed} failed).`);
+        } else {
+          spawnWarn("Download cancelled.");
+        }
+      } else if (failed === 0) {
+        spawnSuccess([
+          `Saved ${pluralize(succeeded, "file")} to `,
+          buildEmphasisElement(rule.name)
+        ]);
+      } else {
+        spawnError(`Downloaded ${succeeded}/${files.length} files (${failed} failed).`);
+      }
     }
   } finally {
-    appState.courseFiles.isBatchRunning = false;
-    updateCourseFilesControlsDisabled(courseFilesUi, appState.courseFiles);
-    renderActiveCourseFilesView();
+    if (appState.courseFiles.batch?.id === batch.id) {
+      appState.courseFiles.batch = null;
+      syncCourseFilesControlsDisabled();
+      renderActiveCourseFilesView();
+    }
   }
 }
 
 export async function downloadMissingFilesWithRule(rule, missingFiles) {
-  if (!isRuleComplete(rule) || missingFiles.length === 0) return;
-  await runRuleBatchDownload(rule, missingFiles);
+  if (!isRuleComplete(rule) || missingFiles.length === 0 || appState.courseFiles.batch) return;
+  await runRuleBatchDownload(rule, missingFiles, "missing");
 }
 
 export async function redownloadAllFilesWithRule(rule, allFiles) {
-  if (!isRuleComplete(rule) || allFiles.length === 0) return;
+  if (!isRuleComplete(rule) || allFiles.length === 0 || appState.courseFiles.batch) return;
   const targetLabel = rule.folderName || rule.folderPath;
   const confirmed = window.confirm(
     `Re-download and overwrite ${pluralize(allFiles.length, "file")} in "${targetLabel}"?`
   );
   if (!confirmed) return;
 
-  await runRuleBatchDownload(rule, allFiles);
+  await runRuleBatchDownload(rule, allFiles, "all");
 }
 
 export async function syncCourseFilesTabAfterRuleChange() {
@@ -652,7 +736,7 @@ export async function syncCourseFilesTabAfterRuleChange() {
 export async function refreshCoursesAndSelection() {
   const courseFilesUi = appState.ui.courseFilesTab;
   appState.courseFiles.isLoadingCourses = true;
-  updateCourseFilesControlsDisabled(courseFilesUi, appState.courseFiles);
+  syncCourseFilesControlsDisabled();
   if (!appState.courseFiles.selection) {
     renderCourseFilesLoadingState(courseFilesUi, "Loading courses…", {
       showSearch: false
@@ -685,7 +769,7 @@ export async function refreshCoursesAndSelection() {
     spawnError(getErrorMessage(err));
   } finally {
     appState.courseFiles.isLoadingCourses = false;
-    updateCourseFilesControlsDisabled(courseFilesUi, appState.courseFiles);
+    syncCourseFilesControlsDisabled();
   }
 
   if (!loadedCourses || !appState.courseFiles.selection) return;

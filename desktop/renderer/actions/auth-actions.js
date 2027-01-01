@@ -9,6 +9,7 @@ import {
 } from "../ui/auth-shell-ui.js";
 import { spawnSuccess, spawnWarn } from "../ui/toast-ui.js";
 import {
+  cancelActiveRuleBatchDownload,
   loadCachedCourseNames,
   refreshCoursesAndSelection,
   renderActiveCourseFilesView,
@@ -118,6 +119,8 @@ async function applyAuthStatus(status) {
 }
 
 function resetInMemoryProfileState() {
+  cancelActiveRuleBatchDownload();
+
   appState.courses = [];
   appState.courseNamesById = {};
   appState.rules = [];

@@ -13,6 +13,8 @@ const {
   resolveSafeTarget
 } = require("./helpers/file-paths");
 
+const activeDownloadControllers = new Map();
+
 async function pickDirectory(parentWindow) {
   const result = await dialog.showOpenDialog(parentWindow || undefined, {
     properties: ["openDirectory", "createDirectory"]
@@ -56,7 +58,7 @@ async function scanDefaultDownloads() {
   return { dirPath, files };
 }
 
-async function streamDownload(meta, baseName, dirPath) {
+async function streamDownload(meta, baseName, dirPath, { signal } = {}) {
   if (!net.isOnline()) {
     throw new Error("You are offline. Cannot download files.");
   }
@@ -70,7 +72,8 @@ async function streamDownload(meta, baseName, dirPath) {
   const res = await fetch(meta.url, {
     method: "GET",
     headers,
-    redirect: "follow"
+    redirect: "follow",
+    signal
   });
   if (!res.ok) {
     throw new Error(`Failed to download file bytes (HTTP ${res.status}).`);
@@ -93,7 +96,12 @@ async function streamDownload(meta, baseName, dirPath) {
   const tmpPath = `${targetPath}.tmp`;
 
   try {
-    await pipeline(Readable.fromWeb(res.body), fs.createWriteStream(tmpPath));
+    await pipeline(Readable.fromWeb(res.body), fs.createWriteStream(tmpPath), { signal });
+    if (signal?.aborted) {
+      const abortErr = new Error("Download cancelled.");
+      abortErr.name = "AbortError";
+      throw abortErr;
+    }
     await fsp.rename(tmpPath, targetPath);
   } catch (err) {
     await fsp.rm(tmpPath, { force: true }).catch(() => { });
@@ -103,12 +111,39 @@ async function streamDownload(meta, baseName, dirPath) {
   return { filename, filePath: targetPath };
 }
 
-async function downloadToDir({ fileApiUrl, title, dirPath }) {
+async function downloadToDir({ fileApiUrl, title, dirPath, requestId }) {
   if (!(await dirExists(dirPath))) {
     throw new Error(`Destination folder does not exist: ${dirPath}`);
   }
-  const meta = await canvasApi.getFileMetadata(fileApiUrl);
-  return streamDownload(meta, title || "download", dirPath);
+
+  const hasRequestId = typeof requestId === "string" && requestId.length > 0;
+  const controller = hasRequestId ? new AbortController() : null;
+  if (controller) {
+    activeDownloadControllers.set(requestId, controller);
+  }
+
+  try {
+    const signal = controller?.signal;
+    const meta = await canvasApi.getFileMetadata(fileApiUrl, { signal });
+    return await streamDownload(meta, title || "download", dirPath, { signal });
+  } catch (err) {
+    if (controller?.signal.aborted) {
+      return { cancelled: true };
+    }
+    throw err;
+  } finally {
+    if (controller && activeDownloadControllers.get(requestId) === controller) {
+      activeDownloadControllers.delete(requestId);
+    }
+  }
+}
+
+function cancelDownload(requestId) {
+  if (typeof requestId !== "string" || !requestId) return false;
+  const controller = activeDownloadControllers.get(requestId);
+  if (!controller) return false;
+  controller.abort();
+  return true;
 }
 
 async function downloadDefault({ fileApiUrl, title, courseId, courseName, moduleName }) {
@@ -150,6 +185,7 @@ module.exports = {
   listFiles,
   scanDefaultDownloads,
   downloadToDir,
+  cancelDownload,
   downloadDefault,
   openFileInDir,
   showFileInDir

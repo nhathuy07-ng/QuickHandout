@@ -21,7 +21,7 @@ export const appState = {
     searchQuery: "",
     activeLoadId: 0,
     isLoadingCourses: false,
-    isBatchRunning: false
+    batch: null // null | { id: number, kind: "missing" | "all", ruleId: string, completed: number, total: number, cancelRequested: boolean, activeRequestId: string | null }
   },
 
   downloads: {

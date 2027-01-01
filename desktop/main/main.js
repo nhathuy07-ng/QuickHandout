@@ -77,6 +77,7 @@ function registerIpc() {
   ipcMain.handle("fs:listFiles", (_event, dirPath) => fsOps.listFiles(dirPath));
   ipcMain.handle("fs:scanDefaultDownloads", () => fsOps.scanDefaultDownloads());
   ipcMain.handle("fs:downloadToDir", (_event, payload) => fsOps.downloadToDir(payload));
+  ipcMain.handle("fs:cancelDownload", (_event, requestId) => fsOps.cancelDownload(requestId));
   ipcMain.handle("fs:downloadDefault", (_event, payload) => fsOps.downloadDefault(payload));
   ipcMain.handle("fs:openFileInDir", (_event, dirPath, filename) =>
     fsOps.openFileInDir(dirPath, filename)

@@ -409,6 +409,12 @@ main > [role="tabpanel"] {
   margin-top: 0px;
 }
 
+.batch-status {
+  font-size: 12px;
+  color: var(--muted);
+  white-space: nowrap;
+}
+
 /* Floating app-shell bottom toast */
 .toast-host {
   position: absolute;
