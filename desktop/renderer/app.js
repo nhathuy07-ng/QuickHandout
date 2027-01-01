@@ -1,5 +1,6 @@
 import { initializeAuthSession } from "./actions/auth-actions.js";
 import { registerBatchExitPromptHandlers } from "./actions/batch-download-actions.js";
+import { rescanCourseFilesOnWindowFocus } from "./actions/course-files-actions.js";
 import { appState } from "./state/app-state.js";
 import { bindAuthShellUi } from "./ui/auth-shell-ui.js";
 import { buildCourseFilesTabUi } from "./ui/course-files-tab-ui.js";
@@ -24,4 +25,7 @@ appState.ui.missingPopup = buildMissingFoldersPopupUi(
 
 bindGlobalShortcutsUi();
 registerBatchExitPromptHandlers();
+window.addEventListener("focus", () => {
+  rescanCourseFilesOnWindowFocus();
+});
 await initializeAuthSession();

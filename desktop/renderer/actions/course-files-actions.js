@@ -58,6 +58,32 @@ import {
 } from "./rule-actions.js";
 
 let nextBatchId = 0;
+let isFocusRescanning = false;
+
+function computeRuleMissingFiles(rule) {
+  if (!rule) return [];
+  const ruleModules = filterModulesForRule(appState.courseFiles.modules, rule);
+  const visibleModules = filterModulesBySearchQuery(
+    ruleModules,
+    appState.courseFiles.searchQuery
+  );
+  const dirFiles = isRuleComplete(rule)
+    ? appState.courseFiles.filesByDir.get(rule.folderPath)
+    : null;
+  const missing = [];
+  for (const mod of visibleModules) {
+    for (const file of mod.files) {
+      if (!dirFiles || !dirFiles.has(file.title)) {
+        missing.push(file);
+      }
+    }
+  }
+  return missing;
+}
+
+function updateRuleMissingFiles(rule) {
+  appState.courseFiles.missingFiles = computeRuleMissingFiles(rule);
+}
 
 function syncCourseFilesControlsDisabled() {
   updateCourseFilesControlsDisabled(appState.ui.courseFilesTab, {
@@ -191,23 +217,45 @@ async function scanSingleRuleDirectory(rule) {
     nextMap.set(rule.folderPath, new Set(files));
   }
   appState.courseFiles.filesByDir = nextMap;
+  updateRuleMissingFiles(rule);
 }
 
 async function rescanActiveDownloadDirectories() {
   const { selection, currentRule } = appState.courseFiles;
-  if (!selection) return;
+  if (!selection) {
+    appState.courseFiles.missingFiles = [];
+    return;
+  }
 
   if (currentRule === undefined) {
     appState.courseFiles.filesByDir = new Map();
+    appState.courseFiles.missingFiles = [];
     await Promise.all([
       scanCourseRuleDirectories(selection.id),
       scanUnorganizedDownloadDirectory()
     ]);
-  
   } else {
     await scanSingleRuleDirectory(currentRule);
   }
+}
 
+export async function rescanCourseFilesOnWindowFocus() {
+  if (
+    isFocusRescanning ||
+    !appState.auth.signedIn ||
+    !appState.courseFiles.selection ||
+    appState.courseFiles.isLoadingCourses ||
+    appState.courseFiles.batch
+  ) {
+    return;
+  }
+
+  isFocusRescanning = true;
+  try {
+    await rescanAndRenderCourseFiles();
+  } finally {
+    isFocusRescanning = false;
+  }
 }
 
 function renderSelectedCourseFiles(courseId) {
@@ -294,6 +342,8 @@ function renderSelectedRuleMatchedFiles(rule) {
     return createRuleMatchedFileSectionElement(mod.name, rule, isComplete, rowEntries);
   });
 
+  appState.courseFiles.missingFiles = missingFiles;
+
   if (ruleModules.length > 0) {
     renderRuleBatchBar(
       courseFilesUi.batchBarEl,
@@ -318,11 +368,13 @@ export function renderActiveCourseFilesView() {
 
   if (!selection) {
     appState.courseFiles.currentRule = undefined;
+    appState.courseFiles.missingFiles = [];
     renderCourseFilesNoSelectionState(courseFilesUi);
     return;
   }
 
   if (appState.courseFiles.currentRule === undefined && selection.kind === "course") {
+    appState.courseFiles.missingFiles = [];
     renderSelectedCourseFiles(selection.id);
     return;
   }
@@ -331,6 +383,7 @@ export function renderActiveCourseFilesView() {
   if (!rule) {
     appState.courseFiles.selection = null;
     appState.courseFiles.currentRule = undefined;
+    appState.courseFiles.missingFiles = [];
     renderCourseFilesNoSelectionState(courseFilesUi);
     return;
   }
@@ -347,6 +400,7 @@ export async function selectCourseForCourseFiles(courseId) {
   appState.courseFiles.currentRule = undefined;
   appState.courseFiles.modules = [];
   appState.courseFiles.filesByDir = new Map();
+  appState.courseFiles.missingFiles = [];
   appState.courseFiles.searchQuery = "";
 
   syncCourseFilesDropdownSelection();
@@ -380,6 +434,7 @@ export async function selectRuleForCourseFiles(ruleId) {
   appState.courseFiles.currentRule = rule;
   appState.courseFiles.modules = [];
   appState.courseFiles.filesByDir = new Map();
+  appState.courseFiles.missingFiles = [];
   appState.courseFiles.searchQuery = "";
 
   syncCourseFilesDropdownSelection();
@@ -687,17 +742,18 @@ async function runRuleBatchDownload(rule, files, kind) {
   }
 }
 
-export async function downloadMissingFilesWithRule(rule, missingFiles) {
-
-  if (!isRuleComplete(rule) || missingFiles.length === 0 || appState.courseFiles.batch) return;
+export async function downloadMissingFilesWithRule(rule) {
+  if (!isRuleComplete(rule) || appState.courseFiles.batch) return;
+  await rescanAndRenderCourseFiles();
+  const missingFiles = appState.courseFiles.missingFiles;
+  if (missingFiles.length === 0 || appState.courseFiles.batch) return;
   await runRuleBatchDownload(rule, missingFiles, "missing");
 }
 
 export async function redownloadAllFilesWithRule(rule, allFiles) {
-
-  await rescanAndRenderCourseFiles()
-
   if (!isRuleComplete(rule) || allFiles.length === 0 || appState.courseFiles.batch) return;
+  await rescanAndRenderCourseFiles();
+  if (appState.courseFiles.batch) return;
   const targetLabel = rule.folderName || rule.folderPath;
   const confirmed = window.confirm(
     `Re-download and overwrite ${pluralize(allFiles.length, "file")} in "${targetLabel}"?`

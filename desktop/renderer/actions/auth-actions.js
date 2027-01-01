@@ -129,6 +129,7 @@ function resetInMemoryProfileState() {
   appState.courseFiles.currentRule = undefined;
   appState.courseFiles.modules = [];
   appState.courseFiles.filesByDir = new Map();
+  appState.courseFiles.missingFiles = [];
   appState.courseFiles.defaultDownloadsDir = null;
   appState.courseFiles.searchQuery = "";
   appState.courseFiles.activeLoadId += 1;

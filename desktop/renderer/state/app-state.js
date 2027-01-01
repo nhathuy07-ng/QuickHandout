@@ -17,6 +17,7 @@ export const appState = {
     currentRule: undefined, // Rule | undefined (defined when selection.kind === "rule", undefined in Course view)
     modules: [],
     filesByDir: new Map(), // Map<string, Set<string>>
+    missingFiles: [],
     defaultDownloadsDir: null,
     searchQuery: "",
     activeLoadId: 0,

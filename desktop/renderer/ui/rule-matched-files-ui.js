@@ -50,7 +50,7 @@ export function renderRuleBatchBar(
   downloadMissingBtn.textContent = "Download missing only";
   downloadMissingBtn.disabled = !isComplete || missingFiles.length === 0;
   downloadMissingBtn.addEventListener("click", () => {
-    downloadMissingFilesWithRule(rule, missingFiles);
+    downloadMissingFilesWithRule(rule);
   });
 
   const redownloadAllBtn = document.createElement("button");
