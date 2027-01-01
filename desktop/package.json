@@ -8,8 +8,13 @@
     "test": "node --no-warnings=MODULE_TYPELESS_PACKAGE_JSON --test test/*.test.js",
     "build": "electron-builder --linux AppImage"
   },
+  "author": {
+    "name": "Huy Nguyen",
+    "url": "https://nhathuy07-ng.github.io",
+    "email": "huyndn2007@gmail.com"
+  },
   "build": {
-    "appId": "com.quickhandout.app",
+    "appId": "io.github.nhathuy07-ng.QuickHandout",
     "productName": "QuickHandout",
     "files": [
       "main/**/*",
@@ -18,9 +23,9 @@
     ],
     "linux": {
       "target": [
-        "AppImage"
+        "AppImage", "deb", "rpm", "tar.gz"
       ],
-      "category": "Education"
+      "category": "Utilities"
     }
   },
   "devDependencies": {

@@ -1,0 +1,37 @@
+name: Release
+on:
+    push:
+        tags:
+            - 'v*'
+
+permissions:
+    contents: write
+    
+jobs:
+    release:
+        runs-on: ubuntu-22.04
+        steps:
+            - uses: actions/checkout@v6
+            - uses: actions/setup-node@v7
+              with:
+                node-version: '26'
+            - name: Install dependencies
+              working-directory: ./desktop
+              run: npm install
+            - name: Build - Linux
+              working-directory: ./desktop
+              run: npx electron-builder --linux -c.extraMetadata.version=${{ github.ref_name }}
+            - name: Build - Windows
+              working-directory: ./desktop
+              run: npx electron-builder --windows -c.extraMetadata.version=${{ github.ref_name }}
+            - name: Create Release
+              uses: softprops/action-gh-release@v3
+              with:
+                generate_release_notes: false
+                files: |
+                    desktop/dist/*.exe
+                    desktop/dist/*.deb
+                    desktop/dist/*.rpm
+                    desktop/dist/*.tar.gz
+                    desktop/dist/*.AppImage
+                     
