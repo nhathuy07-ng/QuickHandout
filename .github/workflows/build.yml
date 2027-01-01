@@ -16,15 +16,15 @@ jobs:
             - uses: actions/setup-node@v7
               with:
                 node-version: '26'
-            - name: Get version without v prefix
-              id: version
-              run: echo "clean_tag=${GITHUB_REF_NAME#v}" >> "$GITHUB_OUTPUT"
             - name: Install dependencies
               working-directory: ./desktop
               run: npm install
+            - name: Sync version from Git tag
+              working-directory: ./desktop
+              run: npm version "${{ github.ref_name }}" --no-git-tag-version --allow-same-version
             - name: Build
               working-directory: ./desktop
-              run: npx electron-builder --linux -c.extraMetadata.version=${{ steps.version.outputs.clean_tag }}
+              run: npx electron-builder --linux
             - name: Create Release
               uses: softprops/action-gh-release@v3
               with:
@@ -42,17 +42,15 @@ jobs:
             - uses: actions/setup-node@v7
               with:
                 node-version: '26'
-            - name: Get version without v prefix
-              id: version
-              run: |
-                 $cleanTag = $env:GITHUB_REF_NAME -replace '^v', '' 
-                 echo "clean_tag=$cleanTag" >> $env:GITHUB_OUTPUT
             - name: Install dependencies
               working-directory: ./desktop
               run: npm install
+            - name: Sync version from Git tag
+              working-directory: ./desktop
+              run: npm version "${{ github.ref_name }}" --no-git-tag-version --allow-same-version
             - name: Build
               working-directory: ./desktop
-              run: npx electron-builder --windows -c.extraMetadata.version=${{ steps.version.outputs.clean_tag }}
+              run: npx electron-builder --windows
             - name: Create Release
               uses: softprops/action-gh-release@v3
               with:
