@@ -3,6 +3,7 @@
   "version": "0.1.0",
   "description": "Download and organize course files for Canvas LMS.",
   "main": "main/main.js",
+  "homepage": "https://nhathuy07-ng.github.io/quickhandout",
   "scripts": {
     "start": "electron .",
     "test": "node --no-warnings=MODULE_TYPELESS_PACKAGE_JSON --test test/*.test.js",
