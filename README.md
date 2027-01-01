@@ -3,7 +3,7 @@
 Desktop app to download, organize, and bookmark course files for Canvas LMS.
 
 ## Uses...
-- Node v26.15.1 (requires Node >=22.12.0)
+- Node >=22.12.0
 
 ## To run the project...
 
