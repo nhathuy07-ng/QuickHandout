@@ -44,10 +44,6 @@ function createMainWindow() {
     mainWindow = null;
   });
 
-mainWindow.webContents.openDevTools()
-
-
-
 }
 
 function registerIpc() {
@@ -84,6 +80,9 @@ function registerIpc() {
   ipcMain.handle("fs:downloadDefault", (_event, payload) => fsOps.downloadDefault(payload));
   ipcMain.handle("fs:openFileInDir", (_event, dirPath, filename) =>
     fsOps.openFileInDir(dirPath, filename)
+  );
+  ipcMain.handle("fs:showFileInDir", (_event, dirPath, filename) =>
+    fsOps.showFileInDir(dirPath, filename)
   );
 
   ipcMain.handle("external:openUrl", (_event, url) => shell.openExternal(assertHttpUrl(url)));

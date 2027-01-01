@@ -28,7 +28,8 @@ contextBridge.exposeInMainWorld("qh", {
     scanDefaultDownloads: () => ipcRenderer.invoke("fs:scanDefaultDownloads"),
     downloadToDir: (payload) => ipcRenderer.invoke("fs:downloadToDir", payload),
     downloadDefault: (payload) => ipcRenderer.invoke("fs:downloadDefault", payload),
-    openFileInDir: (dirPath, filename) => ipcRenderer.invoke("fs:openFileInDir", dirPath, filename)
+    openFileInDir: (dirPath, filename) => ipcRenderer.invoke("fs:openFileInDir", dirPath, filename),
+    showFileInDir: (dirPath, filename) => ipcRenderer.invoke("fs:showFileInDir", dirPath, filename)
   },
   external: {
     openUrl: (url) => ipcRenderer.invoke("external:openUrl", url)

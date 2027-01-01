@@ -1,6 +1,7 @@
 import {
   handleCourseFileDownloadClick,
   handleCourseFileOpenClick,
+  handleCourseFileShowInFolderClick,
   openExternalCanvasUrl
 } from "../actions/course-files-actions.js";
 import { buildIconButton } from "./dom-helpers.js";
@@ -30,6 +31,22 @@ export function createCourseFileSectionElement(moduleName, rowEntries) {
           handleCourseFileOpenClick(file, ruleEntries, openBtn);
         });
         actionButtons.push(openBtn);
+
+        const showFolderBtn = buildIconButton(
+          "folder-open",
+          "",
+          (btnEl) => {
+            handleCourseFileShowInFolderClick(file, ruleEntries, btnEl);
+          },
+          {
+            title: "Open containing folder",
+            ariaLabel: "Open containing folder"
+          }
+        );
+        if (ruleEntries.length >= 2) {
+          showFolderBtn.setAttribute("aria-expanded", "false");
+        }
+        actionButtons.push(showFolderBtn);
       }
 
       if (file.url) {

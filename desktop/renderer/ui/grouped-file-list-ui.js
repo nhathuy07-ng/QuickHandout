@@ -1,4 +1,8 @@
-import { openDownloadedLocalFile } from "../actions/downloads-actions.js";
+import {
+  openDownloadedLocalFile,
+  showDownloadedLocalFileInFolder
+} from "../actions/downloads-actions.js";
+import { buildIconButton } from "./dom-helpers.js";
 import { createFileRowElement, createModuleSectionElement } from "./file-row-ui.js";
 
 export function createTwoLevelCourseGroupElement(courseHeading, subgroups) {
@@ -19,7 +23,20 @@ export function createTwoLevelCourseGroupElement(courseHeading, subgroups) {
       openBtn.addEventListener("click", () => {
         openDownloadedLocalFile(file.dirPath, file.filename);
       });
-      return createFileRowElement({ title: file.filename }, [openBtn]);
+
+      const showFolderBtn = buildIconButton(
+        "folder-open",
+        "",
+        () => {
+          showDownloadedLocalFileInFolder(file.dirPath, file.filename);
+        },
+        {
+          title: "Open containing folder",
+          ariaLabel: "Open containing folder"
+        }
+      );
+
+      return createFileRowElement({ title: file.filename }, [openBtn, showFolderBtn]);
     });
 
     courseSectionEl.append(createModuleSectionElement(heading, rowEls));

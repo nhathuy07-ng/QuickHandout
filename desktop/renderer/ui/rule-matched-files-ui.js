@@ -5,7 +5,8 @@ import {
   openExternalCanvasUrl,
   openSavedOrganizedFile,
   redownloadAllFilesWithRule,
-  redownloadFileWithRule
+  redownloadFileWithRule,
+  showSavedOrganizedFileInFolder
 } from "../actions/course-files-actions.js";
 import { buildIconButton } from "./dom-helpers.js";
 import { createFileRowElement, createModuleSectionElement } from "./file-row-ui.js";
@@ -54,6 +55,20 @@ export function createRuleMatchedFileSectionElement(moduleName, rule, isComplete
         openSavedOrganizedFile(rule.folderPath, file.title);
       });
       actionButtons.push(openBtn);
+
+      actionButtons.push(
+        buildIconButton(
+          "folder-open",
+          "",
+          () => {
+            showSavedOrganizedFileInFolder(rule.folderPath, file.title);
+          },
+          {
+            title: "Open containing folder",
+            ariaLabel: "Open containing folder"
+          }
+        )
+      );
     }
 
     if (file.url) {

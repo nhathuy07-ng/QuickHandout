@@ -22,6 +22,7 @@ import {
   setDropdownSelection
 } from "../ui/searchable-dropdown-ui.js";
 import { spawnError } from "../ui/toast-ui.js";
+import { runLocalFileAction } from "./local-file-actions.js";
 
 export function filterDownloadsDropdownOptions(rawQuery = "") {
   const { dropdown } = appState.ui.downloadsTab;
@@ -185,15 +186,19 @@ export function updateDownloadsSearchQuery(nextQuery) {
 }
 
 export async function openDownloadedLocalFile(dirPath, filename) {
-  const exists = await window.qh.fs.fileExistsInDir(dirPath, filename);
-  if (!exists) {
-    spawnError(`File not found on disk: ${filename}`);
-    await refreshDownloadsView();
-    return;
-  }
+  await runLocalFileAction({
+    dirPath,
+    filename,
+    mode: "open",
+    onMissing: refreshDownloadsView
+  });
+}
 
-  const err = await window.qh.fs.openFileInDir(dirPath, filename);
-  if (err) {
-    spawnError(`Could not open file: ${err}`);
-  }
+export async function showDownloadedLocalFileInFolder(dirPath, filename) {
+  await runLocalFileAction({
+    dirPath,
+    filename,
+    mode: "showInFolder",
+    onMissing: refreshDownloadsView
+  });
 }

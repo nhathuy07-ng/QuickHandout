@@ -133,6 +133,16 @@ async function openFileInDir(dirPath, filename) {
   }
 }
 
+function showFileInDir(dirPath, filename) {
+  try {
+    const targetPath = resolvePathInsideDir(dirPath, filename);
+    shell.showItemInFolder(targetPath);
+    return "";
+  } catch (err) {
+    return err instanceof Error ? err.message : String(err);
+  }
+}
+
 module.exports = {
   pickDirectory,
   dirExists,
@@ -141,5 +151,6 @@ module.exports = {
   scanDefaultDownloads,
   downloadToDir,
   downloadDefault,
-  openFileInDir
+  openFileInDir,
+  showFileInDir
 };

@@ -45,6 +45,7 @@ import {
   syncDownloadsDropdownSelection
 } from "./downloads-actions.js";
 import { refreshImportReviewCourseNames } from "./import-actions.js";
+import { runLocalFileAction } from "./local-file-actions.js";
 import { refreshMissingFoldersPopupCourseNames } from "./missing-folders-actions.js";
 import {
   renderOrganizeRulesList,
@@ -55,19 +56,27 @@ export function openExternalCanvasUrl(url) {
   window.qh.external.openUrl(url);
 }
 
-export async function openSavedOrganizedFile(dirPath, filename) {
-  const exists = await window.qh.fs.fileExistsInDir(dirPath, filename);
-  if (!exists) {
-    spawnError(`File not found on disk: ${filename}`);
-    await rescanActiveDownloadDirectories();
-    renderActiveCourseFilesView();
-    return;
-  }
+async function rescanAndRenderCourseFiles() {
+  await rescanActiveDownloadDirectories();
+  renderActiveCourseFilesView();
+}
 
-  const err = await window.qh.fs.openFileInDir(dirPath, filename);
-  if (err) {
-    spawnError(`Could not open file: ${err}`);
-  }
+export async function openSavedOrganizedFile(dirPath, filename) {
+  await runLocalFileAction({
+    dirPath,
+    filename,
+    mode: "open",
+    onMissing: rescanAndRenderCourseFiles
+  });
+}
+
+export async function showSavedOrganizedFileInFolder(dirPath, filename) {
+  await runLocalFileAction({
+    dirPath,
+    filename,
+    mode: "showInFolder",
+    onMissing: rescanAndRenderCourseFiles
+  });
 }
 
 export function filterCourseFilesDropdownOptions(rawQuery = "") {
@@ -484,10 +493,10 @@ export async function redownloadFileWithRule(file, rule, btnEl) {
   }
 }
 
-export async function handleCourseFileOpenClick(file, ruleEntries, triggerBtnEl) {
+async function handleCourseFileLocalActionClick(file, ruleEntries, triggerBtnEl, onTargetFile) {
   if (ruleEntries.length === 0) {
     if (appState.courseFiles.defaultDownloadsDir) {
-      await openSavedOrganizedFile(appState.courseFiles.defaultDownloadsDir, file.title);
+      await onTargetFile(appState.courseFiles.defaultDownloadsDir, file.title);
     }
     return;
   }
@@ -495,7 +504,7 @@ export async function handleCourseFileOpenClick(file, ruleEntries, triggerBtnEl)
   if (ruleEntries.length === 1) {
     const [only] = ruleEntries;
     if (only.existsOnDisk) {
-      await openSavedOrganizedFile(only.rule.folderPath, file.title);
+      await onTargetFile(only.rule.folderPath, file.title);
     }
     return;
   }
@@ -508,11 +517,29 @@ export async function handleCourseFileOpenClick(file, ruleEntries, triggerBtnEl)
       disabled: !entry.existsOnDisk,
       onSelect: () => {
         closeRuleActionPopover(rulePopover);
-        openSavedOrganizedFile(entry.rule.folderPath, file.title);
+        onTargetFile(entry.rule.folderPath, file.title);
       }
     })
   );
   openRuleActionPopover(rulePopover, triggerBtnEl, optionEls);
+}
+
+export async function handleCourseFileOpenClick(file, ruleEntries, triggerBtnEl) {
+  await handleCourseFileLocalActionClick(
+    file,
+    ruleEntries,
+    triggerBtnEl,
+    openSavedOrganizedFile
+  );
+}
+
+export async function handleCourseFileShowInFolderClick(file, ruleEntries, triggerBtnEl) {
+  await handleCourseFileLocalActionClick(
+    file,
+    ruleEntries,
+    triggerBtnEl,
+    showSavedOrganizedFileInFolder
+  );
 }
 
 export async function handleCourseFileDownloadClick(file, ruleEntries, triggerBtnEl) {
