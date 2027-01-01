@@ -1,7 +1,8 @@
 export const appState = {
   auth: {
     signedIn: false,
-    baseUrl: null,
+    instanceUrl: null,
+    userId: null,
     userName: null,
     insecureStorage: false
   },

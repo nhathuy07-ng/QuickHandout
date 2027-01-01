@@ -3,7 +3,10 @@ const { contextBridge, ipcRenderer } = require("electron");
 contextBridge.exposeInMainWorld("qh", {
   auth: {
     getStatus: () => ipcRenderer.invoke("auth:getStatus"),
-    signIn: (baseUrl) => ipcRenderer.invoke("auth:signIn", baseUrl),
+    listProfiles: () => ipcRenderer.invoke("auth:listProfiles"),
+    selectProfile: (identity) => ipcRenderer.invoke("auth:selectProfile", identity),
+    signIn: (instanceUrl, options) => ipcRenderer.invoke("auth:signIn", instanceUrl, options),
+    switchAccount: () => ipcRenderer.invoke("auth:switchAccount"),
     signOut: () => ipcRenderer.invoke("auth:signOut")
   },
   store: {

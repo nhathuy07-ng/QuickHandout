@@ -52,7 +52,12 @@ mainWindow.webContents.openDevTools()
 
 function registerIpc() {
   ipcMain.handle("auth:getStatus", () => auth.getStatus());
-  ipcMain.handle("auth:signIn", (_event, baseUrl) => auth.signIn(baseUrl, mainWindow));
+  ipcMain.handle("auth:listProfiles", () => auth.listProfiles());
+  ipcMain.handle("auth:selectProfile", (_event, identity) => auth.selectProfile(identity));
+  ipcMain.handle("auth:signIn", (_event, instanceUrl, options) =>
+    auth.signIn(instanceUrl, mainWindow, options)
+  );
+  ipcMain.handle("auth:switchAccount", () => auth.switchAccount());
   ipcMain.handle("auth:signOut", () => auth.signOut());
 
   ipcMain.handle("store:getRules", () => store.getRules());

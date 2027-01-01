@@ -1,4 +1,3 @@
-import { signOutUser } from "../actions/auth-actions.js";
 import {
   filterCourseFilesDropdownOptions,
   refreshCoursesAndSelection,
@@ -86,15 +85,7 @@ export function buildCourseFilesTabUi(containerEl) {
     refreshCoursesAndSelection();
   });
 
-  const signOutBtnEl = document.createElement("button");
-  signOutBtnEl.type = "button";
-  signOutBtnEl.className = "btn";
-  signOutBtnEl.textContent = "Sign out";
-  signOutBtnEl.addEventListener("click", () => {
-    signOutUser();
-  });
-
-  toolbarEl.append(dropdownSlotEl, refreshBtnEl, signOutBtnEl);
+  toolbarEl.append(dropdownSlotEl, refreshBtnEl);
 
   const batchBarEl = document.createElement("div");
   batchBarEl.className = "batch-bar";

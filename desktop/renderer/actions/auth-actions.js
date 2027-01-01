@@ -24,7 +24,7 @@ import {
   checkMissingRuleFoldersOnStartup,
   dismissMissingFoldersPopup
 } from "./missing-folders-actions.js";
-import { renderOrganizeRulesList } from "./rule-actions.js";
+import { renderOrganizeRulesList, showOrganizeScreen } from "./rule-actions.js";
 
 export function switchActiveTab(tabName) {
   appState.activeTab = tabName;
@@ -89,7 +89,7 @@ async function applyAuthStatus(status) {
   appState.auth = { ...status };
 
   if (status.signedIn) {
-    renderSignedInShell(appState.ui.shell);
+    renderSignedInShell(appState.ui.shell, status);
     if (status.insecureStorage) {
       spawnWarn(
         "OS keychain encryption is unavailable. Your Canvas session is stored unencrypted on disk."
@@ -110,16 +110,54 @@ async function applyAuthStatus(status) {
   }
 
   dismissMissingFoldersPopup();
-  renderSignedOutScreen(appState.ui.shell, status.baseUrl);
+  const profiles = await window.qh.auth.listProfiles().catch(() => []);
+  renderSignedOutScreen(appState.ui.shell, {
+    defaultInstanceUrl: status.instanceUrl,
+    profiles
+  });
 }
 
-export async function submitSignIn(rawCanvasUrl) {
+function resetInMemoryProfileState() {
+  appState.courses = [];
+  appState.courseNamesById = {};
+  appState.rules = [];
+
+  appState.courseFiles.selection = null;
+  appState.courseFiles.currentRule = undefined;
+  appState.courseFiles.modules = [];
+  appState.courseFiles.filesByDir = new Map();
+  appState.courseFiles.defaultDownloadsDir = null;
+  appState.courseFiles.searchQuery = "";
+  appState.courseFiles.activeLoadId += 1;
+  syncCourseFilesDropdownSelection();
+  renderActiveCourseFilesView();
+
+  appState.downloads.selection = { kind: "all", id: "all" };
+  appState.downloads.courseGroups = [];
+  appState.downloads.searchQuery = "";
+  appState.downloads.activeScanId += 1;
+  syncDownloadsDropdownSelection();
+  renderActiveDownloadsView();
+
+  appState.organize.listSearchQuery = "";
+  appState.organize.editor.selectedCourseId = null;
+  appState.organize.editor.folderPath = null;
+  appState.organize.editor.folderName = null;
+  appState.organize.editor.previewFiles = [];
+  appState.organize.editor.previewLoadId += 1;
+  appState.organize.importReview.pendingRules = [];
+  appState.organize.importReview.stagedByRuleId = new Map();
+  showOrganizeScreen("list");
+  renderOrganizeRulesList();
+}
+
+export async function submitSignIn(rawCanvasUrl, options = {}) {
   const shellUi = appState.ui.shell;
   showSignInFormError(shellUi, null);
   setSignInFormBusy(shellUi, true);
 
   try {
-    const result = await window.qh.auth.signIn(rawCanvasUrl);
+    const result = await window.qh.auth.signIn(rawCanvasUrl, options);
     if (!result.ok) {
       showSignInFormError(shellUi, result.error || "Sign-in failed.");
       return;
@@ -134,24 +172,63 @@ export async function submitSignIn(rawCanvasUrl) {
   }
 }
 
+export async function selectSavedProfile(profile) {
+  if (!profile) return;
+
+  if (!profile.loggedIn) {
+    await submitSignIn(profile.instanceUrl, { expectedUserId: profile.userId });
+    return;
+  }
+
+  const shellUi = appState.ui.shell;
+  showSignInFormError(shellUi, null);
+  setSignInFormBusy(shellUi, true);
+
+  let needsReauth = false;
+  let reauthTarget = null;
+
+  try {
+    const result = await window.qh.auth.selectProfile({
+      instanceUrl: profile.instanceUrl,
+      userId: profile.userId
+    });
+    if (result?.needsReauth) {
+      needsReauth = true;
+      reauthTarget = {
+        instanceUrl: result.instanceUrl || profile.instanceUrl,
+        userId: result.userId ?? profile.userId
+      };
+    } else if (!result?.ok) {
+      showSignInFormError(shellUi, result?.error || "Unable to open profile.");
+      return;
+    } else {
+      appState.isOnline = await window.qh.net.isOnline();
+      const status = await window.qh.auth.getStatus();
+      await applyAuthStatus(status);
+      return;
+    }
+  } catch (err) {
+    showSignInFormError(shellUi, getErrorMessage(err));
+    return;
+  } finally {
+    setSignInFormBusy(shellUi, false);
+  }
+
+  if (needsReauth && reauthTarget) {
+    await submitSignIn(reauthTarget.instanceUrl, { expectedUserId: reauthTarget.userId });
+  }
+}
+
+export async function switchAccountUser() {
+  await window.qh.auth.switchAccount();
+  resetInMemoryProfileState();
+  const status = await window.qh.auth.getStatus();
+  await applyAuthStatus(status);
+}
+
 export async function signOutUser() {
   await window.qh.auth.signOut();
-  appState.courses = [];
-  appState.courseFiles.selection = null;
-  appState.courseFiles.currentRule = undefined;
-  appState.courseFiles.modules = [];
-  appState.courseFiles.filesByDir = new Map();
-  appState.courseFiles.defaultDownloadsDir = null;
-  appState.courseFiles.searchQuery = "";
-  syncCourseFilesDropdownSelection();
-  renderActiveCourseFilesView();
-
-  appState.downloads.selection = { kind: "all", id: "all" };
-  appState.downloads.courseGroups = [];
-  appState.downloads.searchQuery = "";
-  syncDownloadsDropdownSelection();
-  renderActiveDownloadsView();
-
+  resetInMemoryProfileState();
   const status = await window.qh.auth.getStatus();
   await applyAuthStatus(status);
 }

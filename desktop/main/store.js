@@ -1,22 +1,32 @@
 const fs = require("node:fs/promises");
 const path = require("node:path");
 const { app } = require("electron");
+const auth = require("./auth");
 const { writeJsonAtomic } = require("./helpers/atomic-file");
+const { resolveProfileDir } = require("./helpers/file-paths");
 
 const RULES_FILE = "rules.json";
 const COURSE_NAMES_FILE = "course-names-cache.json";
 const UNORGANIZED_DOWNLOADS_FILE = "unorganized-downloads.json";
 
+function activeProfileDir() {
+  const identity = auth.getProfileIdentity();
+  if (!identity) {
+    throw new Error("No active signed-in profile.");
+  }
+  return resolveProfileDir(app.getPath("userData"), identity);
+}
+
 function rulesPath() {
-  return path.join(app.getPath("userData"), RULES_FILE);
+  return path.join(activeProfileDir(), RULES_FILE);
 }
 
 function courseNamesCachePath() {
-  return path.join(app.getPath("userData"), COURSE_NAMES_FILE);
+  return path.join(activeProfileDir(), COURSE_NAMES_FILE);
 }
 
 function unorganizedDownloadsPath() {
-  return path.join(app.getPath("userData"), UNORGANIZED_DOWNLOADS_FILE);
+  return path.join(activeProfileDir(), UNORGANIZED_DOWNLOADS_FILE);
 }
 
 async function getRules() {

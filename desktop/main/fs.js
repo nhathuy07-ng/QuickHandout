@@ -57,8 +57,8 @@ async function scanDefaultDownloads() {
 }
 
 async function streamDownload(meta, baseName, dirPath) {
-  const baseUrl = auth.getBaseUrl();
-  const isSameOrigin = Boolean(baseUrl && new URL(meta.url, baseUrl).origin === baseUrl);
+  const instanceUrl = auth.getInstanceUrl();
+  const isSameOrigin = Boolean(instanceUrl && new URL(meta.url, instanceUrl).origin === instanceUrl);
   const headers = isSameOrigin
     ? auth.getAuthHeaders({ Accept: "*/*" })
     : { Accept: "*/*" };

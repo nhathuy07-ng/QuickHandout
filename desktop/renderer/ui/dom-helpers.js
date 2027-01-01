@@ -3,7 +3,8 @@ const SVG_NS = "http://www.w3.org/2000/svg";
 const ICON_PATHS = {
   download: ["M8 2.5v7.5", "M4.75 7.25 8 10.5l3.25-3.25", "M2.5 12.75h11"],
   update: ["M13 8a5 5 0 1 1-1.35-3.42", "M13 2.5v2.75h-2.75"],
-  spinner: ["M8 2a6 6 0 1 0 6 6"]
+  spinner: ["M8 2a6 6 0 1 0 6 6"],
+  user: ["M8 8a2.75 2.75 0 1 0 0-5.5 2.75 2.75 0 0 0 0 5.5Z", "M2.75 13.5a5.25 5.25 0 0 1 10.5 0"]
 };
 
 function renderSvgIconPaths(svgEl, iconName) {
