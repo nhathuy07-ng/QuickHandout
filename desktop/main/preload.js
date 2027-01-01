@@ -32,6 +32,18 @@ contextBridge.exposeInMainWorld("qh", {
     openFileInDir: (dirPath, filename) => ipcRenderer.invoke("fs:openFileInDir", dirPath, filename),
     showFileInDir: (dirPath, filename) => ipcRenderer.invoke("fs:showFileInDir", dirPath, filename)
   },
+  batch: {
+    createStaging: (batchKey) => ipcRenderer.invoke("batch:createStaging", batchKey),
+    commitStaging: (batchKey, destDir) => ipcRenderer.invoke("batch:commitStaging", batchKey, destDir),
+    discardStaging: (batchKey) => ipcRenderer.invoke("batch:discardStaging", batchKey),
+    promptCancel: () => ipcRenderer.invoke("batch:promptCancel"),
+    onExitPromptOpened: (callback) => {
+      ipcRenderer.on("batch:exitPromptOpened", () => callback());
+    },
+    onExitPromptResult: (callback) => {
+      ipcRenderer.on("batch:exitPromptResult", (_event, decision) => callback(decision));
+    }
+  },
   external: {
     openUrl: (url) => ipcRenderer.invoke("external:openUrl", url)
   },

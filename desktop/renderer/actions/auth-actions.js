@@ -119,7 +119,7 @@ async function applyAuthStatus(status) {
 }
 
 function resetInMemoryProfileState() {
-  cancelActiveRuleBatchDownload();
+  cancelActiveRuleBatchDownload({ immediate: true });
 
   appState.courses = [];
   appState.courseNamesById = {};

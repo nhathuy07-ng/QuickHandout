@@ -41,6 +41,11 @@ import {
 } from "../ui/searchable-dropdown-ui.js";
 import { spawnError, spawnSuccess, spawnWarn } from "../ui/toast-ui.js";
 import {
+  abortActiveBatchImmediately,
+  executeStagedBatchDownload,
+  promptCancelActiveBatch
+} from "./batch-download-actions.js";
+import {
   renderActiveDownloadsView,
   syncDownloadsDropdownSelection
 } from "./downloads-actions.js";
@@ -601,18 +606,20 @@ export async function handleCourseFileDownloadClick(file, ruleEntries, triggerBt
   openRuleActionPopover(rulePopover, triggerBtnEl, optionEls);
 }
 
-export function cancelActiveRuleBatchDownload() {
+export function cancelActiveRuleBatchDownload({ immediate = false } = {}) {
   const batch = appState.courseFiles.batch;
-  if (!batch || batch.cancelRequested) return;
+  if (!batch) return;
 
-  batch.cancelRequested = true;
-  if (appState.courseFiles.currentRule?.id === batch.ruleId) {
-    updateActiveRuleBatchBar(appState.courseFiles.currentRule, batch);
+  if (immediate) {
+    abortActiveBatchImmediately(batch);
+    return;
   }
 
-  if (batch.activeRequestId) {
-    window.qh.fs.cancelDownload(batch.activeRequestId).catch(() => {});
-  }
+  promptCancelActiveBatch(batch, () => {
+    if (appState.courseFiles.currentRule?.id === batch.ruleId) {
+      updateActiveRuleBatchBar(appState.courseFiles.currentRule, batch);
+    }
+  });
 }
 
 async function runRuleBatchDownload(rule, files, kind) {
@@ -625,56 +632,28 @@ async function runRuleBatchDownload(rule, files, kind) {
     completed: 0,
     total: files.length,
     cancelRequested: false,
+    decision: null,
+    promptPromise: null,
     activeRequestId: null
   };
   appState.courseFiles.batch = batch;
   syncCourseFilesControlsDisabled();
   updateActiveRuleBatchBar(rule, batch);
 
-  let succeeded = 0;
-  let failed = 0;
-  let cancelled = false;
-
   try {
-    for (let i = 0; i < files.length; i++) {
-      if (batch.cancelRequested || appState.courseFiles.batch?.id !== batch.id) {
-        cancelled = true;
-        break;
-      }
-
-      const file = files[i];
-      const requestId = `batch-${batch.id}-${i}`;
-      batch.activeRequestId = requestId;
-
-      try {
-        const res = await window.qh.fs.downloadToDir({
-          fileApiUrl: file.url,
-          title: file.title,
-          dirPath: rule.folderPath,
-          requestId
-        });
-        batch.activeRequestId = null;
-        if (res?.cancelled || batch.cancelRequested) {
-          cancelled = true;
-          break;
-        }
-        succeeded++;
-      } catch {
-        batch.activeRequestId = null;
-        if (batch.cancelRequested) {
-          cancelled = true;
-          break;
-        }
-        failed++;
-      }
-
-      batch.completed = succeeded + failed;
-      updateActiveRuleBatchBar(rule, batch);
-    }
+    const { succeeded, failed, decision } = await executeStagedBatchDownload({
+      rule,
+      files,
+      batch,
+      onProgress: () => updateActiveRuleBatchBar(rule, batch),
+      onUiUpdate: () => updateActiveRuleBatchBar(rule, batch)
+    });
 
     if (appState.courseFiles.batch?.id === batch.id) {
       await scanSingleRuleDirectory(rule);
-      if (cancelled || batch.cancelRequested) {
+      if (decision === "discard") {
+        spawnWarn("Download cancelled. Changes discarded.");
+      } else if (decision === "keep") {
         if (succeeded > 0 && failed > 0) {
           spawnWarn(
             `Cancelled. Saved ${pluralize(succeeded, "file")} (${failed} failed) before stopping.`
@@ -695,6 +674,10 @@ async function runRuleBatchDownload(rule, files, kind) {
         spawnError(`Downloaded ${succeeded}/${files.length} files (${failed} failed).`);
       }
     }
+  } catch (err) {
+    if (appState.courseFiles.batch?.id === batch.id) {
+      spawnError(getErrorMessage(err));
+    }
   } finally {
     if (appState.courseFiles.batch?.id === batch.id) {
       appState.courseFiles.batch = null;
@@ -705,11 +688,15 @@ async function runRuleBatchDownload(rule, files, kind) {
 }
 
 export async function downloadMissingFilesWithRule(rule, missingFiles) {
+
   if (!isRuleComplete(rule) || missingFiles.length === 0 || appState.courseFiles.batch) return;
   await runRuleBatchDownload(rule, missingFiles, "missing");
 }
 
 export async function redownloadAllFilesWithRule(rule, allFiles) {
+
+  await rescanAndRenderCourseFiles()
+
   if (!isRuleComplete(rule) || allFiles.length === 0 || appState.courseFiles.batch) return;
   const targetLabel = rule.folderName || rule.folderPath;
   const confirmed = window.confirm(

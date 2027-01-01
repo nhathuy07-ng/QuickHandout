@@ -18,6 +18,7 @@ app.setPath(
 
 
 const auth = require("./auth");
+const batchStaging = require("./batch-staging");
 const canvasApi = require("./canvas-api");
 const fsOps = require("./fs");
 const store = require("./store");
@@ -40,7 +41,11 @@ function createMainWindow() {
   mainWindow.setMenuBarVisibility(false);
 
   mainWindow.loadFile(path.join(__dirname, "..", "renderer", "index.html"));
+  mainWindow.on("close", (event) => {
+    batchStaging.handleWindowCloseDuringBatch(event, mainWindow);
+  });
   mainWindow.on("closed", () => {
+    batchStaging.resetCloseGuard();
     mainWindow = null;
   });
 
@@ -86,12 +91,24 @@ function registerIpc() {
     fsOps.showFileInDir(dirPath, filename)
   );
 
+  ipcMain.handle("batch:createStaging", (_event, batchKey) =>
+    batchStaging.createBatchStaging(batchKey)
+  );
+  ipcMain.handle("batch:commitStaging", (_event, batchKey, destDir) =>
+    batchStaging.commitBatchStaging(batchKey, destDir)
+  );
+  ipcMain.handle("batch:discardStaging", (_event, batchKey) =>
+    batchStaging.discardBatchStaging(batchKey)
+  );
+  ipcMain.handle("batch:promptCancel", () => batchStaging.promptCancelBatch(mainWindow));
+
   ipcMain.handle("external:openUrl", (_event, url) => shell.openExternal(assertHttpUrl(url)));
   ipcMain.handle("net:isOnline", () => net.isOnline());
 }
 
 app.whenReady().then(async () => {
   Menu.setApplicationMenu(null);
+  await batchStaging.cleanupStaleStagingDirs();
   await auth.loadAuth();
   registerIpc();
   createMainWindow();
