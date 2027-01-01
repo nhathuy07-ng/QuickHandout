@@ -1,6 +1,12 @@
 # QuickHandout
 
-Desktop app to download, organize, and bookmark course files for Canvas LMS.
+Per-module PDF downloader & organizer desktop app for use with Canvas LMS.
+
+## Disclaimer
+
+QuickHandout is a personal, independent open-source project and is not affiliated with, endorsed by, or sponsored by Canvas or Instructure.
+
+"Canvas", "Canvas LMS", and "Instructure" are trademarks or registered trademarks of Instructure, Inc. All product names, logos, and brands are property of their respective owners and are used here strictly for identification and compatibility purposes.
 
 ## Uses...
 - Node >=22.12.0
