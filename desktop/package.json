@@ -4,10 +4,11 @@
   "description": "Download and organize course files for Canvas LMS.",
   "main": "main/main.js",
   "homepage": "https://nhathuy07-ng.github.io/quickhandout",
+  "desktopName": "io.github.nhathuy07-ng.QuickHandout",
   "scripts": {
     "start": "electron .",
     "test": "node --no-warnings=MODULE_TYPELESS_PACKAGE_JSON --test test/*.test.js",
-    "build": "electron-builder --linux AppImage"
+    "build": "electron-builder --linux"
   },
   "author": {
     "name": "Huy Nguyen",
