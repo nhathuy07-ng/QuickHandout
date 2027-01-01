@@ -3,7 +3,7 @@ const fsp = require("node:fs/promises");
 const path = require("node:path");
 const { Readable } = require("node:stream");
 const { pipeline } = require("node:stream/promises");
-const { app, dialog, shell } = require("electron");
+const { app, dialog, net, shell } = require("electron");
 const auth = require("./auth");
 const canvasApi = require("./canvas-api");
 const store = require("./store");
@@ -57,6 +57,10 @@ async function scanDefaultDownloads() {
 }
 
 async function streamDownload(meta, baseName, dirPath) {
+  if (!net.isOnline()) {
+    throw new Error("You are offline. Cannot download files.");
+  }
+
   const instanceUrl = auth.getInstanceUrl();
   const isSameOrigin = Boolean(instanceUrl && new URL(meta.url, instanceUrl).origin === instanceUrl);
   const headers = isSameOrigin

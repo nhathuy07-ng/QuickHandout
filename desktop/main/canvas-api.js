@@ -1,7 +1,12 @@
+const { net } = require("electron");
 const auth = require("./auth");
 const { parseNextLink } = require("./helpers/url-utils");
 
 async function fetchCanvasResponse(urlOrPath, { contextLabel = "" } = {}) {
+  if (!net.isOnline()) {
+    throw new Error("You are offline. Canvas is unavailable.");
+  }
+
   const instanceUrl = auth.getInstanceUrl();
   if (!instanceUrl) {
     throw new Error("Not signed in to Canvas.");

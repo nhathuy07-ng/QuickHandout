@@ -18,7 +18,8 @@ let authState = {
   userId: null,
   cookies: [],
   userName: null,
-  insecureStorage: false
+  insecureStorage: false,
+  offlineFallback: false
 };
 
 function resetAuthState() {
@@ -27,7 +28,8 @@ function resetAuthState() {
     userId: null,
     cookies: [],
     userName: null,
-    insecureStorage: false
+    insecureStorage: false,
+    offlineFallback: false
   };
 }
 
@@ -76,10 +78,23 @@ async function probeSelf(instanceUrl, cookies) {
   if (cookies.length > 0) {
     headers.Cookie = buildCookieHeader(cookies);
   }
-  const res = await fetch(`${instanceUrl}/api/v1/users/self`, { headers });
-  if (!res.ok) return null;
+  let res;
+  try {
+    res = await fetch(`${instanceUrl}/api/v1/users/self`, { headers });
+  } catch {
+    return { status: "unreachable", user: null };
+  }
+  if (res.status === 401 || res.status === 403) {
+    return { status: "unauthorized", user: null };
+  }
+  if (!res.ok) {
+    return { status: "unreachable", user: null };
+  }
   const user = await res.json().catch(() => null);
-  return user && typeof user.id === "number" ? user : null;
+  if (user && typeof user.id === "number") {
+    return { status: "ok", user };
+  }
+  return { status: "unreachable", user: null };
 }
 
 async function readProfileMeta(profileDir) {
@@ -269,7 +284,8 @@ async function selectProfile({ instanceUrl, userId }) {
       userId: normalizedUserId,
       cookies: data.cookies,
       userName,
-      insecureStorage: stored.insecureStorage
+      insecureStorage: stored.insecureStorage,
+      offlineFallback: true
     };
     await writeProfileMeta(profileDir, {
       instanceUrl: normalizedUrl,
@@ -277,11 +293,30 @@ async function selectProfile({ instanceUrl, userId }) {
       userName,
       lastUsedAt: Date.now()
     }).catch(() => {});
-    return { ok: true };
+    return { ok: true, offlineFallback: true };
   }
 
-  const user = await probeSelf(normalizedUrl, data.cookies).catch(() => null);
-  if (!user || user.id !== normalizedUserId) {
+  const probe = await probeSelf(normalizedUrl, data.cookies);
+  if (probe.status === "unreachable") {
+    const userName = meta?.userName || data.userName || `User #${normalizedUserId}`;
+    authState = {
+      instanceUrl: normalizedUrl,
+      userId: normalizedUserId,
+      cookies: data.cookies,
+      userName,
+      insecureStorage: stored.insecureStorage,
+      offlineFallback: true
+    };
+    await writeProfileMeta(profileDir, {
+      instanceUrl: normalizedUrl,
+      userId: normalizedUserId,
+      userName,
+      lastUsedAt: Date.now()
+    }).catch(() => {});
+    return { ok: true, offlineFallback: true };
+  }
+
+  if (probe.status === "unauthorized" || probe.user.id !== normalizedUserId) {
     await fs.rm(profileAuthPath(profileDir), { force: true }).catch(() => {});
     if (authState.instanceUrl === normalizedUrl && authState.userId === normalizedUserId) {
       resetAuthState();
@@ -294,13 +329,14 @@ async function selectProfile({ instanceUrl, userId }) {
     };
   }
 
-  const userName = formatCanvasUserName(user);
+  const userName = formatCanvasUserName(probe.user);
   authState = {
     instanceUrl: normalizedUrl,
     userId: normalizedUserId,
     cookies: data.cookies,
     userName,
-    insecureStorage: stored.insecureStorage
+    insecureStorage: stored.insecureStorage,
+    offlineFallback: false
   };
   await writeProfileMeta(profileDir, {
     instanceUrl: normalizedUrl,
@@ -341,7 +377,8 @@ function getStatus() {
     instanceUrl: authState.instanceUrl,
     userId: authState.userId,
     userName: authState.userName,
-    insecureStorage: authState.insecureStorage
+    insecureStorage: authState.insecureStorage,
+    offlineFallback: authState.offlineFallback
   };
 }
 
@@ -360,6 +397,13 @@ function getProfileIdentity() {
 }
 
 function signIn(rawUrl, parentWindow, options = {}) {
+  if (!net.isOnline()) {
+    return Promise.resolve({
+      ok: false,
+      error: "You are offline. Connect to the internet to sign in."
+    });
+  }
+
   let instanceUrl;
   try {
     instanceUrl = normalizeCanvasUrl(rawUrl);
@@ -410,8 +454,9 @@ function signIn(rawUrl, parentWindow, options = {}) {
           const cookies = await canvasSession.cookies.get({ url: instanceUrl });
           if (cookies.length === 0) return;
 
-          const user = await probeSelf(instanceUrl, cookies);
-          if (!user) return;
+          const probe = await probeSelf(instanceUrl, cookies);
+          if (probe.status !== "ok") return;
+          const user = probe.user;
 
           finished = true;
           const userId = user.id;
@@ -438,7 +483,8 @@ function signIn(rawUrl, parentWindow, options = {}) {
             userId,
             cookies,
             userName,
-            insecureStorage
+            insecureStorage,
+            offlineFallback: false
           };
 
           loginWin.close();

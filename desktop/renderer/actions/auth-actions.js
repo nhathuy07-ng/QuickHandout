@@ -202,7 +202,7 @@ export async function selectSavedProfile(profile) {
       showSignInFormError(shellUi, result?.error || "Unable to open profile.");
       return;
     } else {
-      appState.isOnline = await window.qh.net.isOnline();
+      appState.isOnline = result.offlineFallback ? false : await window.qh.net.isOnline();
       const status = await window.qh.auth.getStatus();
       await applyAuthStatus(status);
       return;
@@ -236,7 +236,7 @@ export async function signOutUser() {
 export async function initializeAuthSession() {
   renderActiveCourseFilesView();
   renderOrganizeRulesList();
-  appState.isOnline = await window.qh.net.isOnline();
   const status = await window.qh.auth.getStatus();
+  appState.isOnline = status.offlineFallback ? false : await window.qh.net.isOnline();
   await applyAuthStatus(status);
 }
