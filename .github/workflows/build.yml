@@ -6,7 +6,7 @@ on:
 
 permissions:
     contents: write
-    
+
 jobs:
     release:
         runs-on: ubuntu-22.04
@@ -20,10 +20,10 @@ jobs:
               run: npm install
             - name: Build - Linux
               working-directory: ./desktop
-              run: npx electron-builder --linux -c.extraMetadata.version=${{ github.ref_name }}
+              run: npx electron-builder --linux -c.extraMetadata.version=${GITHUB_REF_NAME#v}
             - name: Build - Windows
               working-directory: ./desktop
-              run: npx electron-builder --windows -c.extraMetadata.version=${{ github.ref_name }}
+              run: npx electron-builder --windows -c.extraMetadata.version=${GITHUB_REF_NAME#v}
             - name: Create Release
               uses: softprops/action-gh-release@v3
               with:
